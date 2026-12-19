@@ -81,7 +81,7 @@ redistribute a build made that way unless you have the right to.
   the independent decoder in the `z80` package.
 - `tests/run_tests.py` boots the ROM in a small ColecoVision emulator
   (`tests/cvemu.py`: Z80, TMS9918A video, controllers, sound-chip log) and runs
-  129 checks. They cover title timing and skipping, both header types, the
+  137 checks. They cover title timing and skipping, both header types, the
   no-cartridge screen, every VDP, controller, timer, sound and object routine,
   the transforms, the Pascal entry points, and that nothing is ever written
   into ROM.
@@ -151,6 +151,39 @@ Version 1.4 fixed what tracing Donkey Kong showed:
 - The test emulator now raises the frame interrupt the way the hardware
   does. It fires when interrupts are enabled while the frame flag is
   pending, and never between a DD/FD prefix and its opcode.
+
+Version 1.5 fixed what tracing Zaxxon showed:
+
+- Pascal entries (`…P`) read a list of words that follows the CALL, one per
+  parameter. Each word is the address of the value. For a VAR parameter the
+  word is the address itself. A 0 word means the next word is the address
+  of a word holding it. The routine returns after the list. Each routine
+  uses its descriptor from the guide (`WRITE_VRAMP`: VAR data, dest, count;
+  `PUT_VRAMP`: table, start, slice, VAR data, count; and so on), and
+  parameters are gathered in PARAM_AREA (73BAh).
+- Zaxxon reads the VDP port numbers out of the BIOS at 1D43h (control,
+  BFh) and 1D47h (data, BEh). Two small routines put those bytes there.
+
+Version 1.6: in graphics mode II, `REFLECT_VERTICAL`, `REFLECT_HORIZONTAL`,
+`ROTATE_90` and `ENLARGE` now work on the pattern table (and its colors)
+in all three screen thirds, just as `ACTIVATE` does. Donkey Kong mirrors
+its ape once at start-up, and on the rivet screen the ape sits across two
+thirds.
+
+Version 1.7: `REQUEST_SIGNAL` returns the signal number in B as well as A.
+Mouse Trap's death sequence uses B, left over from the call, as its
+flash-count loop counter. Before this fix the next life took about 13
+seconds to start instead of about 1.
+
+Version 1.8 (Smurf Rescue in Gargamel's Castle):
+- `WRITE_REGISTER` returns with A = the register number.
+- `INIT_TABLE` preserves DE.
+- Smurf builds each new screen by pointing the name table at a buffer at
+  1B00h, reading it back with `GET_VRAM`, and drawing it in strips. It
+  uses A and DE from before those calls, so the old values made it read the
+  wrong place and the scenery came out as solid pink.
+- The Pascal-entry parameter lists for `INIT_TIMERP`, `REQUEST_SIGNALP`
+  and `SOUND_INITP` now match what games pass.
 
 The following are still best-effort reconstructions to check against real
 cartridges:

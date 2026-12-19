@@ -67,7 +67,6 @@ COLORTABLE      equ 73FAh
 SAVED_COUNT     equ 73FEh
 
 ;------------------------------------------- ColecoJam private scratch RAM
-P_RET           equ 73B9h           ; Pascal-entry return address (2)
 Q_TMP           equ 73BBh           ; QUEUE_ADD
 PL_EN           equ 73BCh           ; POLLER
 PL_SEG0         equ 73BDh
@@ -589,6 +588,7 @@ WR2:    ld a,c
         and 07h
         or 80h
         out (VDP_CTRL),a
+        ld a,b                  ; games rely on A = register number on return
         ret
 
 ; READ_REGISTER: A = VDP status (also saved in VDP_STATUS_BYTE)
@@ -605,6 +605,11 @@ IS_MODE2:                           ; NZ if graphics mode II is selected
 ; INIT_TABLE: A = table code (0 sprite attr, 1 sprite gen, 2 name,
 ;             3 pattern gen, 4 colour), HL = VRAM address
 INIT_TABLE_IMPL:
+        push de                     ; games rely on DE surviving the call
+        call IT_BODY
+        pop de
+        ret
+IT_BODY:
         push hl
         ld c,a
         ld e,a
@@ -1246,7 +1251,7 @@ TIMER_ENTRY:                        ; A = signal -> HL = entry
         ret
 
 ; REQUEST_SIGNAL: HL = length in frames, A = 0 one-shot / other repeating
-;                 -> A = signal number
+;                 -> A = B = signal number
 REQUEST_SIGNAL_IMPL:
         ld (TIMER_LENGTH),hl
         ld (TEST_SIG_NUM),a
@@ -1272,7 +1277,8 @@ RS_REUSE:
         or b
         ld (hl),a
         ld a,c
-        ret
+        ld b,c                      ; signal number in A and B (games rely
+        ret                         ; on B, e.g. Mouse Trap's death flash)
 RS_APPEND:
         push hl                     ; current last entry
         inc hl
@@ -1288,6 +1294,7 @@ RS_APPEND:
         pop hl
         res 4,(hl)                  ; ... before the old one stops being last
         ld a,c
+        ld b,c
         ret
 
 RS_FILL:                            ; HL = entry -> data written, B = mode
@@ -2009,200 +2016,247 @@ PT1:    call IS_EFFECT
         include "graphics.inc"
 
 ;============================================================================
-;  Pascal-callable entry points: parameters are pushed as 16-bit words in
-;  declaration order; function results are returned in A and HL.
+;  Pascal-callable entry points.
+;  The CALL is followed by a list of words, one per parameter - or two when
+;  the first is 0, the next word then being the address of a word that
+;  holds the parameter's source.  Each routine's descriptor gives the
+;  parameter count, then one word per parameter: low byte = length, high
+;  byte = flag.  Flag bit 7 set (0FFFEh, VAR parameters): the word itself
+;  is stored.  Otherwise the word is the address of the value and <length>
+;  bytes are copied from it.  Values are gathered in PARAM_AREA (73BAh) and
+;  the routine returns to the instruction after the list.
 ;============================================================================
-PASCAL_RET:
-        ld de,(P_RET)
+PARAM_AREA      equ 73BAh
+
+; P_GET: DE = descriptor.  Stack: return into the P entry, then the
+; caller's return address (= its parameter list).  Fills PARAM_AREA and
+; makes the caller resume after the list.  IX, IY preserved.
+P_GET:  pop bc                      ; return into the P entry
+        pop hl                      ; parameter list
+        push ix
+        push iy
+        push bc
         push de
+        pop ix                      ; IX = descriptor
+        call PARAM_COPY
+        pop bc
+        pop iy
+        pop ix
+        push hl                     ; caller resumes after the list
+        push bc
         ret
 
-ACTIVATEP:                          ; (object, load)
+; PARAM_COPY: HL = list, IX = descriptor -> HL = past the list
+PARAM_COPY:
+        ld iy,PARAM_AREA
+        ld b,(ix+0)
+        inc ix
+        inc ix
+PC_NEXT:
+        push bc
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr nz,PC_HAVE
+        ld e,(hl)                   ; 0: next word = address of the word
+        inc hl
+        ld d,(hl)
+        inc hl
+        ex de,hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ex de,hl
+PC_HAVE:
+        bit 7,(ix+1)
+        jr z,PC_COPY
+        ld (iy+0),e                 ; store the word itself
+        ld (iy+1),d
+        inc iy
+        inc iy
+        jr PC_END
+PC_COPY:
+        push hl                     ; copy <length> bytes from (DE)
+        ld c,(ix+0)
+        ld b,(ix+1)
+        ex de,hl
+        push iy
+        pop de
+        ldir
+        push de
+        pop iy
         pop hl
-        ld (P_RET),hl
+PC_END: inc ix
+        inc ix
         pop bc
-        pop hl
-        ld a,c
+        djnz PC_NEXT
+        ret
+
+ACTIVATEP:                          ; (VAR OBJ; MOVE:BOOLEAN)
+        ld de,D_ACTIVATE
+        call P_GET
+        ld hl,(PARAM_AREA)
+        ld a,(PARAM_AREA+2)
         or a
-        jr z,APA
+        jp z,ACTIVATE_SAFE
         scf
-APA:    call ACTIVATE_IMPL
-        jp PASCAL_RET
+        jp ACTIVATE_SAFE
 
-PUTOBJP:                            ; (object, b)
-        pop hl
-        ld (P_RET),hl
-        pop bc
+PUTOBJP:                            ; (VAR DATA; PARAM:BYTE)
+        ld de,D_PUTOBJ
+        call P_GET
+        push ix
+        ld ix,(PARAM_AREA)
+        ld a,(PARAM_AREA+2)
+        ld b,a
+        call PUTOBJ_SAFE
         pop ix
-        ld b,c
-        call PUTOBJ_IMPL
-        jp PASCAL_RET
+        ret
 
-INIT_TABLEP:                        ; (table, address)
-        pop hl
-        ld (P_RET),hl
-        pop hl
-        pop bc
-        ld a,c
-        call INIT_TABLE_IMPL
-        jp PASCAL_RET
+INIT_TABLEP:                        ; (TABLE_CODE:BYTE; TABLE_ADDRESS)
+        ld de,D_INITTAB
+        call P_GET
+        ld a,(PARAM_AREA)
+        ld hl,(PARAM_AREA+1)
+        jp INIT_TABLE_IMPL
 
-GET_VRAMP:                          ; (table, start, buffer, count)
-        pop hl
-        ld (P_RET),hl
-        pop iy
-        pop hl
-        pop de
-        pop bc
-        ld a,c
+GET_VRAMP:                          ; (TABLE_CODE, START_INDEX, SLICE: BYTE;
+        ld de,D_VRAMQ               ;  VAR DATA; ITEM_COUNT)
+        call P_GET
+        push iy
+        call VRAMQ_ARGS
         call GET_VRAM_IMPL
-        jp PASCAL_RET
-
-PUT_VRAMP:                          ; (table, start, buffer, count)
-        pop hl
-        ld (P_RET),hl
         pop iy
-        pop hl
-        pop de
-        pop bc
-        ld a,c
+        ret
+
+PUT_VRAMP:
+        ld de,D_VRAMQ
+        call P_GET
+        push iy
+        call VRAMQ_ARGS
         call PUT_VRAM_IMPL
-        jp PASCAL_RET
+        pop iy
+        ret
 
-INIT_SPR_ORDERP:                    ; (count)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        ld a,c
-        call INIT_SPR_ORDER_IMPL
-        jp PASCAL_RET
+VRAMQ_ARGS:
+        ld a,(PARAM_AREA)
+        ld de,(PARAM_AREA+1)
+        ld hl,(PARAM_AREA+3)
+        ld iy,(PARAM_AREA+5)
+        ret
 
-WR_SPR_NM_TBLP:                     ; (count)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        ld a,c
-        call WR_SPR_NM_TBL_IMPL
-        jp PASCAL_RET
+INIT_SPR_ORDERP:                    ; (SPRITE_COUNT:BYTE)
+        ld de,D_BYTE
+        call P_GET
+        ld a,(PARAM_AREA)
+        jp INIT_SPR_ORDER_IMPL
 
-INIT_TIMERP:                        ; (table, data)
-        pop hl
-        ld (P_RET),hl
-        pop de
-        pop hl
-        call INIT_TIMER_IMPL
-        jp PASCAL_RET
+WR_SPR_NM_TBLP:                     ; (SPRITE_COUNT:BYTE)
+        ld de,D_BYTE
+        call P_GET
+        ld a,(PARAM_AREA)
+        jp WR_SPR_NM_TBL_IMPL
 
-FREE_SIGNALP:                       ; (signal)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        ld a,c
-        call FREE_SIGNAL_IMPL
-        jp PASCAL_RET
+INIT_TIMERP:                        ; (TIMER_TABLE, TIMER_DATA: INTEGER)
+        ld de,D_TWOWORD
+        call P_GET
+        ld hl,(PARAM_AREA)
+        ld de,(PARAM_AREA+2)
+        jp INIT_TIMER_IMPL
 
-REQUEST_SIGNALP:                    ; (length, repeat) : signal
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        pop hl
-        ld a,c
+FREE_SIGNALP:                       ; (SIGNAL:BYTE)
+        ld de,D_BYTE
+        call P_GET
+        ld a,(PARAM_AREA)
+        jp FREE_SIGNAL_IMPL
+
+REQUEST_SIGNALP:                    ; (REPEAT:BOOLEAN; LENGTH:INTEGER): BYTE
+        ld de,D_REQSIG
+        call P_GET
+        ld a,(PARAM_AREA)
+        ld hl,(PARAM_AREA+1)
         call REQUEST_SIGNAL_IMPL
         ld l,a
         ld h,0
-        jp PASCAL_RET
+        ret
 
-TEST_SIGNALP:                       ; (signal) : boolean
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        ld a,c
+TEST_SIGNALP:                       ; (SIGNAL:BYTE): BOOLEAN
+        ld de,D_BYTE
+        call P_GET
+        ld a,(PARAM_AREA)
         call TEST_SIGNAL_IMPL
         ld l,a
         ld h,0
-        jp PASCAL_RET
+        ret
 
-WRITE_REGISTERP:                    ; (register, value)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        pop de
-        ld b,e
-        call WRITE_REGISTER_IMPL
-        jp PASCAL_RET
+WRITE_REGISTERP:                    ; (REGISTER:BYTE; VALUE:BYTE)
+        ld de,D_TWOBYTE
+        call P_GET
+        ld hl,(PARAM_AREA)
+        ld b,l
+        ld c,h
+        jp WRITE_REGISTER_IMPL
 
-WRITE_VRAMP:                        ; (buffer, address, count)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        pop de
-        pop hl
-        call WRITE_VRAM_IMPL
-        jp PASCAL_RET
+WRITE_VRAMP:                        ; (VAR DATA; DEST:INTEGER; COUNT:INTEGER)
+        ld de,D_RWVRAM
+        call P_GET
+        call RWVRAM_ARGS
+        jp WRITE_VRAM_IMPL
 
-READ_VRAMP:                         ; (buffer, address, count)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        pop de
-        pop hl
-        call READ_VRAM_IMPL
-        jp PASCAL_RET
+READ_VRAMP:                         ; (VAR DATA; SRCE:INTEGER; COUNT:INTEGER)
+        ld de,D_RWVRAM
+        call P_GET
+        call RWVRAM_ARGS
+        jp READ_VRAM_IMPL
 
-INIT_WRITERP:                       ; (size, address)
-        pop hl
-        ld (P_RET),hl
-        pop hl
-        pop bc
-        ld a,c
-        call INIT_WRITER_IMPL
-        jp PASCAL_RET
+RWVRAM_ARGS:
+        ld hl,(PARAM_AREA)
+        ld de,(PARAM_AREA+2)
+        ld bc,(PARAM_AREA+4)
+        ret
 
-SOUND_INITP:                        ; (count, list)
-        pop hl
-        ld (P_RET),hl
-        pop hl
-        pop bc
-        ld b,c
-        call SOUND_INIT_IMPL
-        jp PASCAL_RET
+INIT_WRITERP:                       ; (SIZE:BYTE; VAR A_QUEUE)
+        ld de,D_BYTEVAR
+        call P_GET
+        ld a,(PARAM_AREA)
+        ld hl,(PARAM_AREA+1)
+        jp INIT_WRITER_IMPL
 
-PLAY_ITP:                           ; (song)
-        pop hl
-        ld (P_RET),hl
-        pop bc
-        ld b,c
-        call PLAY_IT_IMPL
-        jp PASCAL_RET
+SOUND_INITP:                        ; (AREAS:BYTE; SOUND_LIST:INTEGER)
+        ld de,D_BYTEWORD
+        call P_GET
+        ld a,(PARAM_AREA)
+        ld b,a
+        ld hl,(PARAM_AREA+1)
+        jp SOUND_INIT_IMPL
+
+PLAY_ITP:                           ; (SONG:BYTE)
+        ld de,D_BYTE
+        call P_GET
+        ld a,(PARAM_AREA)
+        ld b,a
+        jp PLAY_IT_SAFE
+
+; descriptors: count, then per parameter length | flag << 8
+D_ACTIVATE:     dw 2, 0FFFEh, 1
+D_PUTOBJ:       dw 2, 2, 1
+D_INITTAB:      dw 2, 1, 2
+D_VRAMQ:        dw 5, 1, 1, 1, 0FFFEh, 2
+D_BYTE:         dw 1, 1
+D_TWOBYTE:      dw 2, 1, 1
+D_RWVRAM:       dw 3, 0FFFEh, 2, 2
+D_BYTEVAR:      dw 2, 1, 0FFFEh
+D_TWOWORD:      dw 2, 2, 2
+D_BYTEWORD:     dw 2, 1, 2
+D_REQSIG:       dw 2, 1, 2
 
 ;============================================================================
 ;  Data
 ;============================================================================
-SUBTITLE_TEXT:
-        db 7,"OPEN SOURCE BIOS",0
-        db 0FFh
-
-NOCART_TEXT:
-        db 11,"TURN GAME OFF",0
-        db 13,"BEFORE INSERTING",0
-        db 15,"CARTRIDGE OR",0
-        db 17,"EXPANSION MODULE.",0
-        db 21,1Dh,"2026 COLECOJAM",0
-        db 0FFh
-
-OPTION_TEXT:
-        db 1,"TO SELECT GAME OPTION,",0
-        db 3,"PRESS BUTTON ON KEYPAD.",0
-        db 6,"1 = SKILL 1/ONE PLAYER",0
-        db 8,"2 = SKILL 2/ONE PLAYER",0
-        db 10,"3 = SKILL 3/ONE PLAYER",0
-        db 12,"4 = SKILL 4/ONE PLAYER",0
-        db 15,"5 = SKILL 1/TWO PLAYERS",0
-        db 17,"6 = SKILL 2/TWO PLAYERS",0
-        db 19,"7 = SKILL 3/TWO PLAYERS",0
-        db 21,"8 = SKILL 4/TWO PLAYERS",0
-        db 0FFh
-
 ;----------------------------------------------------------------------------
 ; Entry wrappers: these routines use IX/IY internally; callers get both back
 ;----------------------------------------------------------------------------
@@ -2260,7 +2314,53 @@ POP_IX_IY:
         include "font.inc"
 
 END_OF_CODE:
-        assert END_OF_CODE <= 1F61h, "code overlaps the jump table"
+        assert END_OF_CODE <= 1D42h, "code overlaps the fixed port bytes at 1D42h"
+
+;----------------------------------------------------------------------------
+; Some cartridges (Zaxxon, for one) read the VDP port numbers out of the
+; BIOS at 1D43h (control) and 1D47h (data), so they stay correct on other
+; hardware.  These two routines put those bytes where the games look.
+;----------------------------------------------------------------------------
+        org 1D42h
+VDP_OUT_CTRL:   out (VDP_CTRL),a    ; 1D43h = control port
+                ret
+                nop
+VDP_OUT_DATA:   out (VDP_DATA),a    ; 1D47h = data port
+                ret
+        assert VDP_OUT_CTRL == 1D42h
+        assert VDP_OUT_DATA == 1D46h
+
+;----------------------------------------------------------------------------
+; Screen text (placed after the fixed port bytes)
+;----------------------------------------------------------------------------
+SUBTITLE_TEXT:
+        db 7,"OPEN SOURCE BIOS",0
+        db 0FFh
+
+NOCART_TEXT:
+        db 11,"TURN GAME OFF",0
+        db 13,"BEFORE INSERTING",0
+        db 15,"CARTRIDGE OR",0
+        db 17,"EXPANSION MODULE.",0
+        db 21,1Dh,"2026 COLECOJAM",0
+        db 0FFh
+
+OPTION_TEXT:
+        db 1,"TO SELECT GAME OPTION,",0
+        db 3,"PRESS BUTTON ON KEYPAD.",0
+        db 6,"1 = SKILL 1/ONE PLAYER",0
+        db 8,"2 = SKILL 2/ONE PLAYER",0
+        db 10,"3 = SKILL 3/ONE PLAYER",0
+        db 12,"4 = SKILL 4/ONE PLAYER",0
+        db 15,"5 = SKILL 1/TWO PLAYERS",0
+        db 17,"6 = SKILL 2/TWO PLAYERS",0
+        db 19,"7 = SKILL 3/TWO PLAYERS",0
+        db 21,"8 = SKILL 4/TWO PLAYERS",0
+        db 0FFh
+
+END_OF_TEXT:
+        assert END_OF_TEXT <= 1F61h, "text overlaps the jump table"
+
 
 ;============================================================================
 ;  OS 7 jump table (fixed addresses)

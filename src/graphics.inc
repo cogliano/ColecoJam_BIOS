@@ -930,8 +930,9 @@ MP2:    pop hl
 ;  Generator transforms - A = table code, DE = first source item,
 ;  HL = first destination item, BC = number of items.  Each 8x8 generator
 ;  is read into WORK_BUFFER+0, transformed into WORK_BUFFER+8 and written
-;  out (16 bytes of work buffer).  In mode II the pattern table's colour
-;  generators are processed too.  Writes are never deferred.
+;  out (16 bytes of work buffer).  In mode II the pattern table is done in
+;  all three screen thirds, colour generators included.  Writes are never
+;  deferred.
 ;============================================================================
 REFLECT_VERTICAL_IMPL:             ; mirror across a vertical axis
         push hl
@@ -960,18 +961,23 @@ GEN_XFORM:
 GX1:    ld a,(ix+4)
         or (ix+5)
         jp z,GX_END
+        call GX_THIRDS              ; mode II pattern table: all 3 thirds
+GX1T:   push bc
         ld a,(ix+1)
         ld l,(ix+8)
         ld h,(ix+9)
         ld c,0
         call GX_ONE
         call GX_HAS_COLOR
-        jr z,GX2
+        jr z,GX1C
         ld a,4
         ld l,(ix+6)
         ld h,(ix+7)
         ld c,0
         call GX_ONE
+GX1C:   pop bc
+        call GX_NEXT_THIRD
+        jr nz,GX1T
 GX2:    ld l,(ix+2)
         ld h,(ix+3)
         inc hl
@@ -991,6 +997,36 @@ GX2:    ld l,(ix+2)
 GX_END: ld hl,12
         add hl,sp
         ld sp,hl
+        ret
+
+GX_THIRDS:                          ; B = number of screen thirds to process
+        call GX_HAS_COLOR
+        ld b,1
+        ret z
+        ld b,3
+        ret
+
+; GX_NEXT_THIRD: B = thirds left.  NZ: items moved on by 256 (next third),
+; go round again.  Z: done, items moved back to the first third.
+GX_NEXT_THIRD:
+        dec b
+        jr z,GXN_DONE
+        inc (ix+3)                  ; source item + 256
+        inc (ix+11)                 ; destination item + 256
+        or 1                        ; NZ
+        ret
+GXN_DONE:
+        push bc
+        call GX_THIRDS
+        dec b
+        ld a,(ix+3)
+        sub b
+        ld (ix+3),a
+        ld a,(ix+11)
+        sub b
+        ld (ix+11),a
+        pop bc
+        xor a                       ; Z
         ret
 
 GX_HAS_COLOR:                       ; NZ if pattern table in mode II
@@ -1141,6 +1177,8 @@ ENLARGE_IMPL:
 EN1:    ld a,(ix+4)
         or (ix+5)
         jp z,GX_END
+        call GX_THIRDS
+ENT:    push bc
         ld c,0
 EN2:    push bc
         ld a,c
@@ -1160,6 +1198,9 @@ EN3:    pop bc
         ld a,c
         cp 4
         jr c,EN2
+        pop bc
+        call GX_NEXT_THIRD
+        jr nz,ENT
         ld l,(ix+2)
         ld h,(ix+3)
         inc hl

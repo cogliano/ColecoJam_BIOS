@@ -306,6 +306,7 @@ s2 = cv.m.a
 cv.call(E['REQUEST_SIGNAL'], dict(hl=300, a=1))
 s3 = cv.m.a
 check('REQUEST_SIGNAL returns 0,1,2', (s1, s2, s3) == (0, 1, 2), (s1, s2, s3))
+check('REQUEST_SIGNAL also returns the signal number in B', cv.m.b == 2, cv.m.b)
 check('timer mode bytes: one-shot, REPEAT, REPEAT+LONG+EOT',
       (cv.m.memory[0x7100], cv.m.memory[0x7103], cv.m.memory[0x7106]) == (0x00, 0x40, 0x58),
       mem(cv, 0x7100, 9).hex())
@@ -572,20 +573,58 @@ check('ROTATE_90 (clockwise)', gen(0x63) == want, (gen(0x63), want))
 cv.call(E['ENLARGE'], dict(a=3, de=0x60, hl=0x64, bc=1))
 tl = gen(0x64)
 check('ENLARGE (top-left quarter doubles pixels)', tl[0] == 0xFF and tl[1] == 0xFF and tl[2] == 0xC0, tl)
+# mode II: the pattern table is transformed in all three screen thirds
+cv.call(E['WRITE_REGISTER'], dict(bc=0x0002))
+cv.call(E['INIT_TABLE'], dict(a=3, hl=0x0000))
+cv.call(E['INIT_TABLE'], dict(a=4, hl=0x2000))
+for t in range(3):
+    cv.vdp.vram[t * 0x800 + 0x60 * 8:t * 0x800 + 0x60 * 8 + 8] = bytes(glyph)
+    cv.vdp.vram[0x2000 + t * 0x800 + 0x60 * 8:0x2000 + t * 0x800 + 0x60 * 8 + 8] = bytes(range(0x11, 0x19))
+cv.call(E['REFLECT_VERTICAL'], dict(a=3, de=0x60, hl=0x70, bc=1))
+check('mode II: REFLECT_VERTICAL writes every screen third (DK rivet-screen Kong)',
+      all(list(cv.vdp.vram[t * 0x800 + 0x70 * 8:t * 0x800 + 0x70 * 8 + 8]) == [rev(b) for b in glyph] for t in range(3)) and
+      all(bytes(cv.vdp.vram[0x2000 + t * 0x800 + 0x70 * 8:0x2000 + t * 0x800 + 0x70 * 8 + 8]) == bytes(range(0x11, 0x19)) for t in range(3)))
+cv.call(E['MODE_1'])
 check('transforms use only 16 bytes of WORK_BUFFER', mem(cv, 0x72A0, 112) == b'\xAA' * 112)
 check('ENLARGE writes four generators', gen(0x66)[0] == 0x00 and gen(0x65) == [0xC0, 0xC0] + [0] * 6, (gen(0x65), gen(0x66)))
 
 # ==================================================== Pascal entry points
+# Parameters follow the CALL as a list of words: the address of each value,
+# or for VAR parameters the address itself; a 0 word means "the next word is
+# the address of a word holding it".  The call returns after the list.
 cv = fresh()
-poke(cv, 0x7000, b'PQ')
-# push table, start, buffer, count (in declaration order), then call
-sp = 0x73B0
-stack = [2, 100, 0x7000, 2]
-for v in stack:
-    sp -= 2
-    w16(cv, sp, v)
-cv.call(E['PUT_VRAMP'], stack=sp)
-check('PUT_VRAMP (Pascal entry)', bytes(cv.vdp.vram[0x1800 + 100:0x1800 + 102]) == b'PQ')
+cv.call(E['MODE_1'])
+poke(cv, 0x7060, b'WXYZ')
+w16(cv, 0x7050, 0x7060); w16(cv, 0x7052, 0x1234); w16(cv, 0x7054, 4)
+# Zaxxon's pattern: WRITE_VRAMP  dw 0, 7050h (-> 7060h) ; dw 7052h ; dw 7054h
+poke(cv, 0x7000, [0xCD, 0xA9, 0x1F, 0x00, 0x00, 0x50, 0x70, 0x52, 0x70, 0x54, 0x70,
+                  0x3E, 0x42, 0x32, 0x58, 0x70, 0xC9])          # ld a,42h ; ld (7058h),a ; ret
+cv.m.memory[0x7058] = 0
+ok = cv.call(0x7000)
+check('WRITE_VRAMP reads the inline parameter list (Zaxxon style)', bytes(cv.vdp.vram[0x1234:0x1238]) == b'WXYZ')
+check('WRITE_VRAMP returns after the list', ok and cv.m.memory[0x7058] == 0x42 and cv.m.sp == 0x73B9)
+# PUT_VRAMP (TABLE_CODE, START_INDEX, SLICE: BYTE; VAR DATA; ITEM_COUNT)
+cv.m.memory[0x7070] = 2; cv.m.memory[0x7071] = 100; cv.m.memory[0x7072] = 0; w16(cv, 0x7074, 2)
+poke(cv, 0x7010, [0xCD, 0x91, 0x1F, 0x70, 0x70, 0x71, 0x70, 0x72, 0x70, 0x60, 0x70, 0x74, 0x70, 0xC9])
+cv.call(0x7010)
+check('PUT_VRAMP: byte, byte, byte, VAR and integer parameters', bytes(cv.vdp.vram[0x1800 + 100:0x1800 + 102]) == b'WX')
+# TEST_SIGNALP is a function: result in A and HL
+cv.call(E['INIT_TIMER'], dict(hl=0x7100, de=0x7140))
+cv.call(E['REQUEST_SIGNAL'], dict(hl=1, a=0))
+cv.call(E['TIME_MGR'])
+cv.m.memory[0x7080] = 0
+poke(cv, 0x7020, [0xCD, 0xA3, 0x1F, 0x80, 0x70, 0xC9])
+cv.call(0x7020)
+check('TEST_SIGNALP returns the result in A and HL', cv.m.a == 1 and cv.m.hl == 1, (cv.m.a, hex(cv.m.hl)))
+
+# Smurf: WRITE_REGISTER leaves A = register number; INIT_TABLE keeps DE
+cv.call(E['WRITE_REGISTER'], dict(bc=0x0206, a=0x55))
+check('WRITE_REGISTER returns A = register number', cv.m.a == 2, hex(cv.m.a))
+cv.call(E['INIT_TABLE'], dict(a=2, hl=0x1800, de=0x1234))
+check('INIT_TABLE preserves DE', cv.m.de == 0x1234, hex(cv.m.de))
+
+# Zaxxon reads the VDP port numbers out of the BIOS
+check('VDP control port number at 1D43h, data port at 1D47h', BIOS[0x1D43] == 0xBF and BIOS[0x1D47] == 0xBE)
 
 # ============================================ IX / IY preserved for callers
 cv = fresh()
