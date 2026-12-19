@@ -1,0 +1,2329 @@
+;============================================================================
+;  ColecoJam BIOS - an open-source, clean-room replacement for the
+;  ColecoVision (North America) system ROM.
+;
+;  8 KB, Z80.  Assembles with tools/zasm.py (see Makefile / build.py).
+;
+;  Written from published interface descriptions only (entry-point
+;  addresses, register conventions, cartridge header layout and RAM
+;  variable addresses).  No original ROM code was consulted.
+;
+;  MIT License - see LICENSE.
+;============================================================================
+
+;---------------------------------------------------------------- hardware
+VDP_DATA        equ 0BEh
+VDP_CTRL        equ 0BFh
+PSG_PORT        equ 0FFh
+SET_KEYPAD      equ 080h            ; write: controllers to keypad/right-button mode
+SET_JOY         equ 0C0h            ; write: controllers to joystick/left-button mode
+CTRL_P1         equ 0FCh            ; read : controller 1
+CTRL_P2         equ 0FFh            ; read : controller 2
+
+;---------------------------------------------------------- cartridge header
+CART_TEST       equ 8000h           ; AAh,55h = show title  /  55h,AAh = skip title
+LOCAL_SPR_TBL   equ 8002h
+SPRITE_ORDER    equ 8004h
+WORK_BUFFER     equ 8006h
+CONTROLLER_MAP  equ 8008h
+START_GAME      equ 800Ah
+GAME_NAME       equ 8024h           ; "LINE2/LINE1/YEAR"
+
+;------------------------------------------------------- documented OS RAM
+SND_LIST        equ 7020h           ; PTR_TO_LST_OF_SND_ADDRS
+S_ON0           equ 7022h           ; area driving the noise channel
+S_ON1           equ 7024h           ; area driving tone 1
+S_ON2           equ 7026h           ; area driving tone 2
+S_ON3           equ 7028h           ; area driving tone 3
+SAVE_CTRL       equ 702Ah           ; last noise control written
+STACK_TOP       equ 73B9h
+TIMER_LENGTH    equ 73C0h
+TEST_SIG_NUM    equ 73C2h
+VDP_MODE_WORD   equ 73C3h           ; copies of VDP registers 0 and 1
+VDP_STATUS_BYTE equ 73C5h
+DEFER_WRITES    equ 73C6h
+MUX_SPRITES     equ 73C7h
+RAND_NUM        equ 73C8h
+QUEUE_SIZE      equ 73CAh
+QUEUE_HEAD      equ 73CBh
+QUEUE_TAIL      equ 73CCh
+HEAD_ADDRESS    equ 73CDh
+TAIL_ADDRESS    equ 73CFh
+TIMER_TABLE_BASE equ 73D3h
+NEXT_TIMER_DATA equ 73D5h
+DBNCE_BUFF      equ 73D7h           ; 20 bytes
+SPIN_SW0_CT     equ 73EBh
+SPIN_SW1_CT     equ 73ECh
+S0_C0           equ 73EEh           ; joystick segment, controller 1 (active high)
+S0_C1           equ 73EFh           ; joystick segment, controller 2
+S1_C0           equ 73F0h           ; keypad segment, controller 1
+S1_C1           equ 73F1h           ; keypad segment, controller 2
+VRAM_ADDR_TABLE equ 73F2h
+SPRITENAMETBL   equ 73F2h
+SPRITEGENTBL    equ 73F4h
+PATTERNNAMETBL  equ 73F6h
+PATTERNGENTBL   equ 73F8h
+COLORTABLE      equ 73FAh
+SAVED_COUNT     equ 73FEh
+
+;------------------------------------------- ColecoJam private scratch RAM
+P_RET           equ 73B9h           ; Pascal-entry return address (2)
+Q_TMP           equ 73BBh           ; QUEUE_ADD
+PL_EN           equ 73BCh           ; POLLER
+PL_SEG0         equ 73BDh
+PL_SEG1         equ 73BEh
+
+; title-screen working storage (only used before the cartridge starts)
+T_FRAMES        equ 7100h
+T_PREV          equ 7102h
+LINEBUF         equ 7110h           ; 40 bytes
+
+; timer status bits
+T_DONE          equ 80h
+T_REPEAT        equ 40h
+T_FREE          equ 20h
+T_EOT           equ 10h             ; last entry of the table
+T_LONG          equ 08h
+
+FONT_FIRST      equ 1Dh
+FONT_LAST       equ 7Ch             ; LOAD_ASCII loads 60h characters
+
+;============================================================================
+;  Reset and restart vectors
+;============================================================================
+        org 0000h
+BOOT_UP:
+        ld sp,STACK_TOP
+        jp POWER_UP
+
+        org 0008h
+        jp 800Ch
+        org 0010h
+        jp 800Fh
+        org 0018h
+        jp 8012h
+        org 0020h
+        jp 8015h
+        org 0028h
+        jp 8018h
+        org 0030h
+        jp 801Bh
+        org 0038h
+        jp 801Eh                    ; maskable interrupt (spinners)
+
+;----------------------------------------------------------------------------
+; RAND_GEN - 16-bit xorshift (7,9,8).  Returns HL = new value, A = L.
+;----------------------------------------------------------------------------
+        org 003Bh
+RAND_GEN_IMPL:
+        ld hl,(RAND_NUM)
+        ld a,h
+        or l
+        jr nz,RG1
+        inc hl                      ; never let the generator stick at 0
+RG1:    ld a,h
+        rra
+        ld a,l
+        rra
+        xor h
+        ld h,a
+        ld a,l
+        rra
+        ld a,h
+        rra
+        xor l
+        ld l,a
+        xor h
+        ld h,a
+        ld (RAND_NUM),hl
+        ld a,l
+        ret
+
+;----------------------------------------------------------------------------
+; VDP address helpers.  DE = VRAM address.  Destroy A.
+;----------------------------------------------------------------------------
+VDP_SETW:
+        ld a,e
+        out (VDP_CTRL),a
+        ld a,d
+        and 3Fh
+        or 40h
+        out (VDP_CTRL),a
+        ret
+
+        org 0066h
+        jp 8021h                    ; NMI (VDP frame interrupt) -> cartridge
+
+        org 0069h
+AMERICA:        db 60               ; 60 = NTSC / North America
+ASCII_TABLE:    dw FONT_A           ; upper-case letters A-Z, then the rest of the set
+NUMBER_TABLE:   dw FONT_0           ; digit patterns
+
+VDP_SETR:
+        ld a,e
+        out (VDP_CTRL),a
+        ld a,d
+        and 3Fh
+        out (VDP_CTRL),a
+        ret
+
+;============================================================================
+;  Power-up and title screen
+;============================================================================
+POWER_UP:
+        ld hl,7000h                 ; clear all of work RAM
+        ld de,7001h
+        ld bc,03FFh
+        ld (hl),0
+        ldir
+        ld sp,STACK_TOP
+        call TURN_OFF_SOUND_IMPL
+        ld hl,0A5C3h
+        ld (RAND_NUM),hl
+        ld a,0FFh
+        ld (SAVE_CTRL),a
+        call READ_REGISTER_IMPL     ; clear any pending VDP interrupt
+        call MODE_1_IMPL            ; display off, standard tables
+
+        ld hl,(CART_TEST)
+        ld a,l
+        cp 55h
+        jr nz,PU_TITLE
+        ld a,h
+        cp 0AAh
+        jr z,START_CART             ; 55h AAh: cartridge asks to skip the title
+PU_TITLE:
+        call TITLE_DRAW
+        ld hl,(CART_TEST)
+        ld a,l
+        cp 0AAh
+        jr nz,NO_CART
+        ld a,h
+        cp 55h
+        jr nz,NO_CART
+
+        call TITLE_CART_TEXT
+        call DISPLAY_ON
+        call TITLE_WAIT
+        call TITLE_TO_MODE1
+START_CART:
+        call TURN_OFF_SOUND_IMPL
+        ld sp,STACK_TOP
+        ld hl,(START_GAME)
+        jp (hl)
+
+NO_CART:
+        ld hl,NOCART_TEXT
+        call PRINT_LINES
+        call DISPLAY_ON
+        ld b,6                      ; 6 x 10 seconds
+NC1:    push bc
+        call FRAMES_10S
+NC2:    call WAIT_FRAME
+        ld hl,(T_FRAMES)
+        dec hl
+        ld (T_FRAMES),hl
+        ld a,h
+        or l
+        jr nz,NC2
+        pop bc
+        djnz NC1
+        ld bc,0180h                 ; blank the screen
+        call WRITE_REGISTER_IMPL
+NC_HANG:
+        jr NC_HANG
+
+;----------------------------------------------------------------------------
+; Fixed-address helper entry points (documented low-memory routines)
+;----------------------------------------------------------------------------
+        org 0190h
+DECLSN: jp DECLSN_IMPL
+        org 019Bh
+DECMSN: jp DECMSN_IMPL
+        org 01A6h
+MSNTOLSN: jp MSNTOLSN_IMPL
+        org 01B1h
+ADD816: jp ADD816_IMPL
+        org 01D5h
+LEAVE_EFFECT: jp LEAVE_EFFECT_IMPL
+        org 02EEh
+EFFECT_EXIT:                        ; effect routines jump here after
+        ret                         ; LEAVE_EFFECT to hand back control
+
+;----------------------------------------------------------------------------
+DISPLAY_ON:                         ; 16K, display on, mode 1, NMI off
+        ld bc,01C0h
+        jp WRITE_REGISTER_IMPL
+
+;----------------------------------------------------------------------------
+; TITLE_DRAW - graphics mode II title: font in all three screen thirds,
+; white text, and the dithered ColecoJam logo (tiles from code 80h, rows
+; LOGO_TOP.., centred) with two colours per 8x1 pixel run.
+;----------------------------------------------------------------------------
+LOGO_TOP        equ 4
+TITLE_DRAW:
+        ld bc,0002h                 ; graphics mode II
+        call WRITE_REGISTER_IMPL
+        ld a,3
+        ld hl,0000h
+        call INIT_TABLE_IMPL
+        ld a,4
+        ld hl,2000h
+        call INIT_TABLE_IMPL
+        ld hl,0000h                 ; clear patterns and names
+        ld de,1B00h
+        xor a
+        call FILL_VRAM_IMPL
+        ld hl,1B00h                 ; no sprites
+        ld de,1
+        ld a,0D0h
+        call FILL_VRAM_IMPL
+        ld hl,2000h                 ; white text everywhere
+        ld de,1800h
+        ld a,0F0h
+        call FILL_VRAM_IMPL
+        ld de,FONT_FIRST*8          ; font into each third
+        ld b,3
+TD_FONT:
+        push bc
+        push de
+        ld hl,FONT_BASE
+        ld bc,(FONT_LAST-FONT_FIRST+1)*8
+        call WRITE_VRAM_IMPL
+        pop hl
+        ld de,0800h
+        add hl,de
+        ex de,hl
+        pop bc
+        djnz TD_FONT
+        ld hl,LOGO_PAT              ; logo tiles from code 80h, first third
+        ld de,80h*8
+        ld bc,LOGO_TILES*8
+        call WRITE_VRAM_IMPL
+        ld hl,LOGO_COL
+        ld de,2000h+80h*8
+        ld bc,LOGO_TILES*8
+        call WRITE_VRAM_IMPL
+        ld hl,LOGO_MAP              ; names: tile number + 80h
+        ld de,1800h + LOGO_TOP*32 + (32-LOGO_COLS)/2
+        ld b,LOGO_ROWS
+TD_ROW: push bc
+        call VDP_SETW
+        ld b,LOGO_COLS
+TD_CELL:
+        ld a,(hl)
+        add a,80h
+        out (VDP_DATA),a
+        inc hl
+        djnz TD_CELL
+        ex de,hl
+        ld bc,32
+        add hl,bc
+        ex de,hl
+        pop bc
+        djnz TD_ROW
+        ld bc,0701h                 ; black backdrop
+        call WRITE_REGISTER_IMPL
+        ld hl,SUBTITLE_TEXT
+        jp PRINT_LINES
+
+; TITLE_TO_MODE1 - before starting the game, leave the VDP the way the
+; original title screen does: mode 1, standard tables, font loaded, white
+; text, display on.
+TITLE_TO_MODE1:
+        call MODE_1_IMPL
+        ld hl,2000h
+        ld de,20h
+        ld a,0F0h
+        call FILL_VRAM_IMPL
+        jp DISPLAY_ON
+
+;----------------------------------------------------------------------------
+; TITLE_CART_TEXT - show "LINE2/LINE1/YEAR" from the cartridge header
+;----------------------------------------------------------------------------
+TITLE_CART_TEXT:
+        ld hl,GAME_NAME
+        ld c,32
+        call COPY_FIELD             ; first field = LINE2 (lower line)
+        push hl
+        ld e,15
+        call PRINT_CENTERED
+        pop hl
+        ld c,32
+        call COPY_FIELD             ; second field = LINE1 (upper line)
+        push hl
+        ld e,13
+        call PRINT_CENTERED
+        pop hl
+        ld c,4                      ; year: up to four characters
+        ld de,LINEBUF+1
+        call COPY_FIELD_DE
+        inc b
+        ld a,FONT_FIRST             ; copyright sign
+        ld (LINEBUF),a
+        ld e,21
+        jp PRINT_CENTERED
+
+;----------------------------------------------------------------------------
+; COPY_FIELD - copy printable text from HL into LINEBUF, stopping at '/',
+; a non-printable byte, or after C characters.
+; Returns B = length, HL = just past the '/' (if one was found).
+;----------------------------------------------------------------------------
+COPY_FIELD:
+        ld de,LINEBUF
+COPY_FIELD_DE:
+        ld b,0
+CF1:    ld a,(hl)
+        cp '/'
+        jr z,CF_SLASH
+        cp FONT_FIRST
+        ret c
+        cp 7Bh
+        ret nc
+        ld (de),a
+        inc de
+        inc hl
+        inc b
+        dec c
+        jr nz,CF1
+        ret
+CF_SLASH:
+        inc hl
+        ret
+
+;----------------------------------------------------------------------------
+; PRINT_CENTERED - write B characters from LINEBUF centred on row E
+;----------------------------------------------------------------------------
+PRINT_CENTERED:
+        ld a,b
+        or a
+        ret z
+        ld l,e
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,32
+        sub b
+        srl a
+        add a,l
+        ld l,a
+        ld de,(PATTERNNAMETBL)
+        add hl,de
+        ex de,hl
+        ld hl,LINEBUF
+        ld c,b
+        ld b,0
+        jp WRITE_VRAM_IMPL
+
+;----------------------------------------------------------------------------
+; PRINT_LINES - HL = list of (row, "text",0) ... terminated by row 0FFh
+;----------------------------------------------------------------------------
+PRINT_LINES:
+        ld a,(hl)
+        cp 0FFh
+        ret z
+        inc hl
+        push af
+        ld c,32
+        call COPY_FIELD
+        inc hl                      ; skip the terminating zero
+        pop af
+        push hl
+        ld e,a
+        call PRINT_CENTERED
+        pop hl
+        jr PRINT_LINES
+
+;----------------------------------------------------------------------------
+; TITLE_WAIT - wait the standard title time (10 seconds) unless any button
+; on either controller is newly pressed; then wait for it to be released.
+;----------------------------------------------------------------------------
+TITLE_WAIT:
+        call FRAMES_10S
+        call READ_BUTTONS
+        ld (T_PREV),a
+TW1:    call WAIT_FRAME
+        call READ_BUTTONS
+        ld b,a
+        ld a,(T_PREV)
+        cpl
+        and b                       ; buttons that went down since last frame
+        ld a,b
+        ld (T_PREV),a
+        jr nz,TW_SKIP
+        ld hl,(T_FRAMES)
+        dec hl
+        ld (T_FRAMES),hl
+        ld a,h
+        or l
+        jr nz,TW1
+        ret
+TW_SKIP:
+        call WAIT_FRAME             ; let go of the button before starting
+        call READ_BUTTONS
+        or a
+        jr nz,TW_SKIP
+        ret
+
+FRAMES_10S:                         ; T_FRAMES = frames in 10 seconds
+        ld a,(AMERICA)
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld (T_FRAMES),hl
+        ret
+
+WAIT_FRAME:
+        in a,(VDP_CTRL)
+WF1:    in a,(VDP_CTRL)
+        rlca
+        jr nc,WF1
+        ret
+
+;----------------------------------------------------------------------------
+; READ_BUTTONS - A = non-zero if any fire/arm button or keypad key is down
+; on either controller.
+;----------------------------------------------------------------------------
+READ_BUTTONS:
+        out (SET_JOY),a
+        call CTRL_DELAY
+        in a,(CTRL_P1)
+        cpl
+        and 40h
+        ld c,a
+        in a,(CTRL_P2)
+        cpl
+        and 40h
+        or c
+        ld c,a
+        out (SET_KEYPAD),a
+        call CTRL_DELAY
+        in a,(CTRL_P1)
+        cpl
+        and 4Fh
+        or c
+        ld c,a
+        in a,(CTRL_P2)
+        cpl
+        and 4Fh
+        or c
+        ret
+
+CTRL_DELAY:
+        push bc
+        ld b,8
+CD1:    djnz CD1
+        pop bc
+        ret
+
+;============================================================================
+;  VDP routines
+;============================================================================
+
+; WRITE_VRAM: HL = source, DE = VRAM address, BC = count
+WRITE_VRAM_IMPL:
+        ld a,b
+        or c
+        ret z
+        call VDP_SETW
+WV1:    ld a,(hl)
+        out (VDP_DATA),a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,WV1
+        ret
+
+; READ_VRAM: HL = destination, DE = VRAM address, BC = count
+READ_VRAM_IMPL:
+        ld a,b
+        or c
+        ret z
+        call VDP_SETR
+RV1:    in a,(VDP_DATA)
+        ld (hl),a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,RV1
+        ret
+
+; FILL_VRAM: HL = VRAM address, DE = count, A = value
+FILL_VRAM_IMPL:
+        ld c,a
+        ex de,hl
+        call VDP_SETW
+FV1:    ld a,h
+        or l
+        ret z
+        ld a,c
+        out (VDP_DATA),a
+        dec hl
+        jr FV1
+
+; WRITE_REGISTER: B = register, C = value
+WRITE_REGISTER_IMPL:
+        ld a,b
+        or a
+        jr nz,WR1
+        ld a,c
+        ld (VDP_MODE_WORD),a
+        jr WR2
+WR1:    dec a
+        jr nz,WR2
+        ld a,c
+        ld (VDP_MODE_WORD+1),a
+WR2:    ld a,c
+        out (VDP_CTRL),a
+        ld a,b
+        and 07h
+        or 80h
+        out (VDP_CTRL),a
+        ret
+
+; READ_REGISTER: A = VDP status (also saved in VDP_STATUS_BYTE)
+READ_REGISTER_IMPL:
+        in a,(VDP_CTRL)
+        ld (VDP_STATUS_BYTE),a
+        ret
+
+IS_MODE2:                           ; NZ if graphics mode II is selected
+        ld a,(VDP_MODE_WORD)
+        and 02h
+        ret
+
+; INIT_TABLE: A = table code (0 sprite attr, 1 sprite gen, 2 name,
+;             3 pattern gen, 4 colour), HL = VRAM address
+INIT_TABLE_IMPL:
+        push hl
+        ld c,a
+        ld e,a
+        ld d,0
+        ld hl,VRAM_ADDR_TABLE
+        add hl,de
+        add hl,de
+        pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld a,c
+        or a
+        jr nz,IT1
+        ld a,e                      ; sprite attributes: reg 5 = addr / 80h
+        rla
+        ld a,d
+        rla
+        ld c,a
+        ld b,5
+        jp WRITE_REGISTER_IMPL
+IT1:    dec a
+        jr nz,IT2
+        ld a,d                      ; sprite generators: reg 6 = addr / 800h
+        rrca
+        rrca
+        rrca
+        and 1Fh
+        ld c,a
+        ld b,6
+        jp WRITE_REGISTER_IMPL
+IT2:    dec a
+        jr nz,IT3
+        ld a,d                      ; names: reg 2 = addr / 400h
+        rrca
+        rrca
+        and 3Fh
+        ld c,a
+        ld b,2
+        jp WRITE_REGISTER_IMPL
+IT3:    dec a
+        jr nz,IT4
+        ld a,d                      ; pattern generators: reg 4
+        rrca
+        rrca
+        rrca
+        and 1Fh
+        ld c,a
+        call IS_MODE2
+        jr z,IT3A
+        ld a,c
+        and 04h
+        or 03h
+        ld c,a
+IT3A:   ld b,4
+        jp WRITE_REGISTER_IMPL
+IT4:    call IS_MODE2               ; colours: reg 3
+        jr z,IT4A
+        ld c,7Fh
+        bit 5,d
+        jr z,IT4B
+        ld c,0FFh
+        jr IT4B
+IT4A:   ld a,e
+        rlca
+        rlca
+        and 03h
+        ld c,a
+        ld a,d
+        add a,a
+        add a,a
+        or c
+        ld c,a
+IT4B:   ld b,3
+        jp WRITE_REGISTER_IMPL
+
+; ITEM_SHIFT: A = table code -> B = log2(item size).  Destroys A.
+ITEM_SHIFT:
+        or a
+        ld b,2                      ; sprite attribute entry: 4 bytes
+        ret z
+        cp 2
+        ld b,0                      ; name table: 1 byte
+        ret z
+        cp 4
+        ld b,3                      ; generators: 8 bytes
+        ret nz
+        call IS_MODE2               ; colour table: 8 bytes (mode II) or 1
+        ret nz
+        ld b,0
+        ret
+
+; CALC_VRAM: A = table, DE = first item, IY = item count
+;            -> DE = VRAM address, BC = byte count.  HL preserved.
+CALC_VRAM:
+        push hl
+        ld c,a
+        call ITEM_SHIFT
+        ex de,hl
+        push iy
+        pop de
+        ld a,b
+        or a
+        jr z,CV2
+CV1:    add hl,hl
+        ex de,hl
+        add hl,hl
+        ex de,hl
+        djnz CV1
+CV2:    push de
+        ld a,c
+        add a,a
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,VRAM_ADDR_TABLE
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        add hl,de
+        ex de,hl
+        pop bc
+        pop hl
+        ret
+
+; LOCAL_SPR_ADDR: DE = first entry, IY = count
+;                 -> DE = address in LOCAL_SPR_TBL, BC = bytes.  HL kept.
+LOCAL_SPR_ADDR:
+        push hl
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        ld de,(LOCAL_SPR_TBL)
+        add hl,de
+        push hl
+        push iy
+        pop hl
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld c,l
+        pop de
+        pop hl
+        ret
+
+; PUT_VRAM: A = table, DE = first item, HL = data, IY = item count
+PUT_VRAM_IMPL:
+        ld (SAVED_COUNT),iy
+PUT_VRAM_NOW:
+        or a
+        jr nz,PV1
+        ld a,(MUX_SPRITES)
+        or a
+        ld a,0
+        jr z,PV1
+        call LOCAL_SPR_ADDR         ; multiplexed sprites: update RAM copy
+        ld a,b
+        or c
+        ret z
+        ldir
+        ret
+PV1:    call CALC_VRAM
+        jp WRITE_VRAM_IMPL
+
+; GET_VRAM: A = table, DE = first item, HL = buffer, IY = item count
+GET_VRAM_IMPL:
+        ld (SAVED_COUNT),iy
+        or a
+        jr nz,GV1
+        ld a,(MUX_SPRITES)
+        or a
+        ld a,0
+        jr z,GV1
+        call LOCAL_SPR_ADDR
+        ex de,hl
+        ld a,b
+        or c
+        ret z
+        ldir
+        ret
+GV1:    call CALC_VRAM
+        jp READ_VRAM_IMPL
+
+;---------------------------------------------------------- deferred writes
+; When DEFER_WRITES is set, PUTOBJ queues the object instead of drawing it.
+; Queue entries are 3 bytes: object address, PUTOBJ parameter B.
+
+; INIT_WRITER: A = queue size in entries, HL = queue address
+INIT_WRITER_IMPL:
+        ld (QUEUE_SIZE),a
+        ld (HEAD_ADDRESS),hl
+        ld (TAIL_ADDRESS),hl
+        xor a
+        ld (QUEUE_HEAD),a
+        ld (QUEUE_TAIL),a
+        ret
+
+QUEUE_ENTRY:                        ; A = slot -> HL = entry address
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        ld de,(HEAD_ADDRESS)
+        add hl,de
+        ret
+
+QUEUE_NEXT:                         ; A = slot -> A = slot+1 modulo size
+        inc a
+        ld b,a
+        ld a,(QUEUE_SIZE)
+        cp b
+        ld a,b
+        ret nz
+        xor a
+        ret
+
+QUEUE_ADD:                          ; IX = object, B = parameter
+        push bc
+        ld a,(QUEUE_TAIL)
+        call QUEUE_NEXT
+        ld (Q_TMP),a
+        ld c,a
+        ld a,(QUEUE_HEAD)
+        cp c
+        pop bc
+        jp z,PUTOBJ_NOW             ; queue full: draw straight away
+        ld a,(QUEUE_TAIL)
+        push bc
+        call QUEUE_ENTRY
+        pop bc
+        push ix
+        pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),b
+        ld (TAIL_ADDRESS),hl
+        ld a,(Q_TMP)
+        ld (QUEUE_TAIL),a           ; publish the entry last
+        ret
+
+; WRITER: draw every queued object
+WRITER_IMPL:
+WT1:    ld a,(QUEUE_HEAD)
+        ld b,a
+        ld a,(QUEUE_TAIL)
+        cp b
+        ret z
+        ld a,b
+        call QUEUE_ENTRY
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        push de
+        pop ix
+        call PUTOBJ_NOW
+        ld a,(QUEUE_HEAD)
+        call QUEUE_NEXT
+        ld (QUEUE_HEAD),a
+        jr WT1
+
+;------------------------------------------------------------ sprite order
+; INIT_SPR_ORDER: A = number of sprites
+INIT_SPR_ORDER_IMPL:
+        or a
+        ret z
+        ld b,a
+        ld hl,(SPRITE_ORDER)
+        xor a
+ISO1:   ld (hl),a
+        inc hl
+        inc a
+        djnz ISO1
+        ret
+
+; WR_SPR_NM_TBL: A = number of sprites.  Copies LOCAL_SPR_TBL to VRAM in
+; the order given by SPRITE_ORDER.
+WR_SPR_NM_TBL_IMPL:
+        or a
+        ret z
+        ld b,a
+        ld de,(SPRITENAMETBL)
+        call VDP_SETW
+        ld hl,(SPRITE_ORDER)
+WS1:    push hl
+        ld l,(hl)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,(LOCAL_SPR_TBL)
+        add hl,de
+        ld c,4
+WS2:    ld a,(hl)
+        out (VDP_DATA),a
+        inc hl
+        dec c
+        jr nz,WS2
+        pop hl
+        inc hl
+        djnz WS1
+        ret
+
+;--------------------------------------------------------------- MODE_1
+MODE_1_IMPL:
+        ld bc,0000h
+        call WRITE_REGISTER_IMPL
+        ld bc,0180h                 ; 16K, display blank, no NMI
+        call WRITE_REGISTER_IMPL
+        ld hl,MODE1_TABLES
+        ld b,5
+M1A:    push bc
+        ld a,5
+        sub b
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ex de,hl
+        call INIT_TABLE_IMPL
+        pop hl
+        pop bc
+        djnz M1A
+        ld bc,0700h
+        jp WRITE_REGISTER_IMPL
+
+MODE1_TABLES:
+        dw 1B00h, 3800h, 1800h, 0000h, 2000h
+
+;------------------------------------------------------------- LOAD_ASCII
+LOAD_ASCII_IMPL:
+        ld hl,(PATTERNGENTBL)       ; character 0 is a blank
+        ld de,8
+        xor a
+        call FILL_VRAM_IMPL
+        ld hl,(PATTERNGENTBL)
+        ld de,FONT_FIRST*8
+        add hl,de
+        ex de,hl
+        ld hl,FONT_BASE
+        ld bc,(FONT_LAST-FONT_FIRST+1)*8
+        jp WRITE_VRAM_IMPL
+
+;--------------------------------------------------------------- GAME_OPT
+; Clears VRAM, sets mode 1 and shows the skill/players menu in white
+; letters on a blue background.  The VDP is left in mode 1, display on.
+GAME_OPT_IMPL:
+        ld hl,0000h
+        ld de,4000h
+        xor a
+        call FILL_VRAM_IMPL
+        call MODE_1_IMPL
+        ld bc,0704h                 ; dark blue backdrop
+        call WRITE_REGISTER_IMPL
+        ld hl,(COLORTABLE)
+        ld de,20h
+        ld a,0F4h                   ; white on dark blue
+        call FILL_VRAM_IMPL
+        call LOAD_ASCII_IMPL
+        ld hl,(SPRITENAMETBL)       ; no sprites
+        ld de,1
+        ld a,0D0h
+        call FILL_VRAM_IMPL
+GO1:    ld hl,OPTION_TEXT
+GO2:    ld a,(hl)
+        cp 0FFh
+        jr z,GO4
+        inc hl
+        push hl
+        ld l,a                      ; row -> name table offset + column 5
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,5
+        add hl,de
+        ld de,(PATTERNNAMETBL)
+        add hl,de
+        ex de,hl
+        call VDP_SETW
+        pop hl
+GO3:    ld a,(hl)
+        inc hl
+        or a
+        jr z,GO2
+        out (VDP_DATA),a
+        jr GO3
+GO4:    ld bc,01C0h                 ; display on
+        jp WRITE_REGISTER_IMPL
+
+;============================================================================
+;  Controllers
+;============================================================================
+CONTROLLER_SCAN_IMPL:
+        out (SET_JOY),a
+        call CTRL_DELAY
+        in a,(CTRL_P1)
+        cpl
+        ld (S0_C0),a
+        in a,(CTRL_P2)
+        cpl
+        ld (S0_C1),a
+        out (SET_KEYPAD),a
+        call CTRL_DELAY
+        in a,(CTRL_P1)
+        cpl
+        ld (S1_C0),a
+        in a,(CTRL_P2)
+        cpl
+        ld (S1_C1),a
+        ret
+
+READ_PORT_C:                        ; C = controller 0/1 -> A = inverted port
+        ld a,c
+        or a
+        jr nz,RPC2
+        in a,(CTRL_P1)
+        cpl
+        ret
+RPC2:   in a,(CTRL_P2)
+        cpl
+        ret
+
+; DECODER: H = controller (0/1), L = segment (0 joystick, 1 keypad)
+;   segment 0 -> H = fire (40h if pressed), L = joystick bits
+;                (1 N, 2 E, 4 S, 8 W), E = spinner count (then cleared)
+;   segment 1 -> H = arm button (40h), L = key (0-9, 10 '*', 11 '#', 0Fh none)
+DECODER_IMPL:
+        ld c,h
+        ld a,l
+        or a
+        jr nz,DC_KEY
+        out (SET_JOY),a
+        call CTRL_DELAY
+        call READ_PORT_C
+        ld b,a
+        and 40h
+        ld h,a
+        ld a,b
+        and 0Fh
+        ld l,a
+        push hl
+        ld hl,SPIN_SW0_CT
+        ld b,0
+        add hl,bc
+        ld e,(hl)
+        ld (hl),b
+        pop hl
+        ret
+DC_KEY: out (SET_KEYPAD),a
+        call CTRL_DELAY
+        call READ_PORT_C
+        ld b,a
+        and 40h
+        ld h,a
+        ld a,b
+        call KEY_DECODE
+        ld l,a
+        ret
+
+KEY_DECODE:                         ; A = inverted port -> A = key code
+        cpl
+        and 0Fh
+        push hl
+        ld hl,KEY_TABLE
+        add a,l
+        ld l,a
+        ld a,0
+        adc a,h
+        ld h,a
+        ld a,(hl)
+        pop hl
+        ret
+
+KEY_TABLE:      ; indexed by the raw (active-low) keypad nibble
+        db 0Fh,08h,04h,05h,0Fh,07h,0Bh,02h
+        db 0Fh,0Ah,00h,09h,03h,01h,06h,0Fh
+
+; UPDATE_SPINNER - call from the cartridge's maskable-interrupt handler
+UPDATE_SPINNER_IMPL:
+        in a,(CTRL_P1)
+        ld hl,SPIN_SW0_CT
+        call SPIN_ONE
+        in a,(CTRL_P2)
+        ld hl,SPIN_SW1_CT
+SPIN_ONE:
+        bit 4,a
+        ret nz
+        bit 5,a
+        jr z,SPO1
+        inc (hl)
+        ret
+SPO1:   dec (hl)
+        ret
+
+; DEBOUNCE: A = new value, HL -> (previous, stable), DE -> output
+DEBOUNCE:
+        cp (hl)
+        ld (hl),a
+        ret nz
+        inc hl
+        ld (hl),a
+        dec hl
+        ld (de),a
+        ret
+
+; POLLER - read both controllers into the CONTROLLER_MAP area
+POLLER_IMPL:
+        call CONTROLLER_SCAN_IMPL
+        ld c,0
+PL1:    ld hl,(CONTROLLER_MAP)
+        ld b,0
+        add hl,bc
+        ld a,(hl)
+        bit 7,a
+        jp z,PL_NEXT
+        ld (PL_EN),a
+        push bc
+        ld hl,S0_C0
+        add hl,bc
+        ld a,(hl)
+        ld (PL_SEG0),a
+        inc hl
+        inc hl
+        ld a,(hl)
+        ld (PL_SEG1),a
+        ld a,c                      ; DE = map + 2 + 5*c
+        add a,a
+        add a,a
+        add a,c
+        add a,2
+        ld e,a
+        ld d,0
+        ld hl,(CONTROLLER_MAP)
+        add hl,de
+        ex de,hl
+        ld a,c                      ; HL = DBNCE_BUFF + 10*c
+        add a,a
+        ld b,a
+        add a,a
+        add a,a
+        add a,b
+        ld l,a
+        ld h,0
+        ld bc,DBNCE_BUFF
+        add hl,bc
+        ld a,(PL_EN)                ; fire
+        bit 0,a
+        jr z,PF1
+        ld a,(PL_SEG0)
+        and 40h
+        call DEBOUNCE
+PF1:    inc hl
+        inc hl
+        inc de
+        ld a,(PL_EN)                ; joystick
+        bit 1,a
+        jr z,PF2
+        ld a,(PL_SEG0)
+        and 0Fh
+        call DEBOUNCE
+PF2:    inc hl
+        inc hl
+        inc de
+        ld a,(PL_EN)                ; spinner
+        bit 2,a
+        jr z,PF3
+        pop bc
+        push bc
+        push hl
+        ld hl,SPIN_SW0_CT
+        ld b,0
+        add hl,bc
+        ld a,(de)
+        add a,(hl)
+        ld (de),a
+        ld (hl),0
+        pop hl
+PF3:    inc hl
+        inc hl
+        inc de
+        ld a,(PL_EN)                ; arm button
+        bit 3,a
+        jr z,PF4
+        ld a,(PL_SEG1)
+        and 40h
+        call DEBOUNCE
+PF4:    inc hl
+        inc hl
+        inc de
+        ld a,(PL_EN)                ; keypad
+        bit 4,a
+        jr z,PF5
+        ld a,(PL_SEG1)
+        call KEY_DECODE
+        call DEBOUNCE
+PF5:    pop bc
+PL_NEXT:
+        inc c
+        ld a,c
+        cp 2
+        jp c,PL1
+        ret
+
+;============================================================================
+;  Timers
+;  Entry = mode byte + 2 data bytes.  Mode bits: 7 DONE, 6 REPEAT, 5 FREE,
+;  4 EOT (last entry), 3 LONG.
+;    one-shot short : count                one-shot long : count LSB, MSB
+;    repeating short: count, original      repeating long: pointer to a
+;    4-byte data block (count LSB/MSB, original LSB/MSB)
+;============================================================================
+
+; INIT_TIMER: HL = timer table, DE = timer data block
+INIT_TIMER_IMPL:
+        ld (TIMER_TABLE_BASE),hl
+        ld (NEXT_TIMER_DATA),de
+        ld (hl),T_FREE|T_EOT
+        ret
+
+TIMER_ENTRY:                        ; A = signal -> HL = entry
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        ld de,(TIMER_TABLE_BASE)
+        add hl,de
+        ret
+
+; REQUEST_SIGNAL: HL = length in frames, A = 0 one-shot / other repeating
+;                 -> A = signal number
+REQUEST_SIGNAL_IMPL:
+        ld (TIMER_LENGTH),hl
+        ld (TEST_SIG_NUM),a
+        ld hl,(TIMER_TABLE_BASE)
+        ld c,0
+RS1:    ld a,(hl)
+        bit 5,a                     ; free?
+        jr nz,RS_REUSE
+        bit 4,a                     ; end of table?
+        jr nz,RS_APPEND
+        inc hl
+        inc hl
+        inc hl
+        inc c
+        jr RS1
+RS_REUSE:
+        and T_EOT                   ; keep the end-of-table mark
+        push af
+        push hl
+        call RS_FILL
+        pop hl
+        pop af
+        or b
+        ld (hl),a
+        ld a,c
+        ret
+RS_APPEND:
+        push hl                     ; current last entry
+        inc hl
+        inc hl
+        inc hl
+        inc c
+        push hl
+        call RS_FILL
+        pop hl
+        ld a,b
+        or T_EOT
+        ld (hl),a                   ; new last entry becomes valid ...
+        pop hl
+        res 4,(hl)                  ; ... before the old one stops being last
+        ld a,c
+        ret
+
+RS_FILL:                            ; HL = entry -> data written, B = mode
+        inc hl
+        ld de,(TIMER_LENGTH)
+        ld a,(TEST_SIG_NUM)
+        or a
+        jr nz,RF_REP
+        ld (hl),e                   ; one-shot
+        inc hl
+        ld (hl),d
+        ld b,0
+        ld a,d
+        or a
+        ret z
+        ld b,T_LONG
+        ret
+RF_REP: ld a,d
+        or a
+        jr nz,RF_LONG
+        ld (hl),e                   ; short repeating: count, original
+        inc hl
+        ld (hl),e
+        ld b,T_REPEAT
+        ret
+RF_LONG:
+        push hl
+        ld hl,(NEXT_TIMER_DATA)
+        push hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (NEXT_TIMER_DATA),hl
+        pop de
+        pop hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld b,T_REPEAT|T_LONG
+        ret
+
+; TEST_SIGNAL: A = signal -> A = 1 (NZ) if it has fired, else 0 (Z).
+; A fired one-shot signal is released when tested.
+TEST_SIGNAL_IMPL:
+        call TIMER_ENTRY
+        bit 7,(hl)
+        jr z,TS_NO
+        res 7,(hl)
+        bit 6,(hl)
+        jr nz,TS_YES
+        set 5,(hl)
+TS_YES: ld a,1
+        or a
+        ret
+TS_NO:  xor a
+        ret
+
+; FREE_SIGNAL: A = signal
+FREE_SIGNAL_IMPL:
+        call TIMER_ENTRY
+        ld a,(hl)
+        or T_FREE
+        ld (hl),a
+        and T_REPEAT|T_LONG
+        cp T_REPEAT|T_LONG
+        ret nz
+        inc hl                      ; give back the data block if it was
+        ld e,(hl)                   ; the most recently allocated one
+        inc hl
+        ld d,(hl)
+        ld hl,4
+        add hl,de
+        push de
+        ld de,(NEXT_TIMER_DATA)
+        or a
+        sbc hl,de
+        pop de
+        ret nz
+        ld (NEXT_TIMER_DATA),de
+        ret
+
+; TIME_MGR: call once per frame (from the NMI handler)
+TIME_MGR_IMPL:
+        ld hl,(TIMER_TABLE_BASE)
+        ld a,h
+        or l
+        ret z
+TM1:    ld b,(hl)
+        bit 5,b                     ; free
+        jr nz,TM_NEXT
+        bit 6,b
+        jr nz,TM_REP
+        bit 7,b                     ; one-shot already fired
+        jr nz,TM_NEXT
+        push hl
+        inc hl
+        bit 3,b
+        jr nz,TM_OL
+        ld a,(hl)                   ; short one-shot
+        or a
+        jr z,TM_FIRE
+        dec (hl)
+        jr nz,TM_POP
+        jr TM_FIRE
+TM_OL:  ld e,(hl)                   ; long one-shot
+        inc hl
+        ld d,(hl)
+        ld a,d
+        or e
+        jr z,TM_FIRE
+        dec de
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        ld a,d
+        or e
+        jr nz,TM_POP
+TM_FIRE:
+        pop hl
+        set 7,(hl)
+        jr TM_NEXT
+TM_POP: pop hl
+TM_NEXT:
+        bit 4,b
+        ret nz
+        inc hl
+        inc hl
+        inc hl
+        jr TM1
+TM_REP: push hl
+        inc hl
+        bit 3,b
+        jr nz,TM_LONG
+        dec (hl)
+        jr nz,TM_POP
+        inc hl
+        ld a,(hl)
+        dec hl
+        ld (hl),a
+        jr TM_FIRE
+TM_LONG:
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ex de,hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        dec de
+        ld a,d
+        or e
+        jr nz,TML2
+        inc hl                      ; reload from the second word
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        dec hl
+        dec hl
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        jr TM_FIRE
+TML2:   ld (hl),d
+        dec hl
+        ld (hl),e
+        jr TM_POP
+
+;============================================================================
+;  Math helpers
+;============================================================================
+DECLSN_IMPL:                        ; decrement low nibble of (HL)
+        ld a,(hl)
+        and 0Fh
+        jr z,DL_UNDER
+        dec (hl)
+        ld a,(hl)
+        and 0Fh                     ; Z if it reached zero
+        ret
+DL_UNDER:
+        ld a,(hl)
+        or 0Fh
+        ld (hl),a
+        scf                         ; borrow
+        ret
+
+DECMSN_IMPL:                        ; decrement high nibble of (HL)
+        ld a,(hl)
+        and 0F0h
+        jr z,DM_UNDER
+        ld a,(hl)
+        sub 10h
+        ld (hl),a
+        and 0F0h
+        ret
+DM_UNDER:
+        ld a,(hl)
+        or 0F0h
+        ld (hl),a
+        scf
+        ret
+
+MSNTOLSN_IMPL:                      ; copy high nibble of (HL) to low nibble
+        ld a,(hl)
+        and 0F0h
+        ld b,a
+        rrca
+        rrca
+        rrca
+        rrca
+        or b
+        ld (hl),a
+        ret
+
+ADD816_IMPL:                        ; (HL) word += signed A
+        ld e,a
+        add a,a
+        sbc a,a
+        ld d,a
+        ld a,(hl)
+        add a,e
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        adc a,d
+        ld (hl),a
+        dec hl
+        ret
+
+;============================================================================
+;  Sound
+;  Song data area (10 bytes):
+;   +0 channel<<6 | song number (0FFh = idle; a 0 after the last area ends
+;      the list)   +1,2 next note   +3 frequency low   +4 attenuation<<4 |
+;      frequency high (tone) or noise control (noise)   +5 length / steps
+;   +6 frequency sweep timer   +7 frequency step   +8 attenuation step|count
+;   +9 attenuation sweep timer
+;============================================================================
+TURN_OFF_SOUND_IMPL:
+        ld a,9Fh
+        out (PSG_PORT),a
+        ld a,0BFh
+        out (PSG_PORT),a
+        ld a,0DFh
+        out (PSG_PORT),a
+        ld a,0FFh
+        out (PSG_PORT),a
+        ret
+
+; SOUND_INIT: B = number of song data areas, HL = LST_OF_SND_ADDRS.
+; The areas are consecutive 10-byte blocks starting at song 1's area; all
+; B of them are marked idle and a 0 is stored after the last one.
+SOUND_INIT_IMPL:
+        ld (SND_LIST),hl
+        ld a,b
+        or a
+        jr z,SI2
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a                      ; HL = first area
+        ld de,10
+SI1:    ld (hl),0FFh
+        add hl,de
+        djnz SI1
+        ld (hl),0
+SI2:    ld hl,0
+        ld (S_ON0),hl
+        ld (S_ON1),hl
+        ld (S_ON2),hl
+        ld (S_ON3),hl
+        ld a,0FFh
+        ld (SAVE_CTRL),a
+        jp TURN_OFF_SOUND_IMPL
+
+SONG_ENTRY:                         ; B = song -> HL = its list entry
+        push de
+        ld l,b
+        ld h,0
+        dec hl
+        add hl,hl
+        add hl,hl
+        ld de,(SND_LIST)
+        add hl,de
+        pop de
+        ret
+
+; PLAY_IT: B = song number
+PLAY_IT_IMPL:
+        call SONG_ENTRY
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push hl
+        pop ix
+        ld (ix+1),e
+        ld (ix+2),d
+        ld c,b
+        call LOAD_NOTE
+        jp UPDATE_S_ON
+
+; LOAD_NOTE: IX = area, C = song number, (IX+1) = note pointer
+LOAD_NOTE:
+        ld l,(ix+1)
+        ld h,(ix+2)
+        ld b,2
+LN0:    ld a,(hl)
+        bit 5,a
+        jr nz,LN_REST
+        bit 4,a
+        jr z,LN_NOTE
+        bit 3,a                     ; end (10h) or repeat (18h)
+        jr z,LN_END
+        dec b
+        jr z,LN_END
+        push bc
+        ld b,c
+        call SONG_ENTRY
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        pop bc
+        jr LN0
+LN_END: ld (ix+0),0FFh
+        ret
+LN_REST:
+        ld d,a
+        and 0C0h
+        or c
+        ld (ix+0),a
+        ld a,d
+        and 1Fh
+        ld (ix+5),a
+        ld (ix+4),0F0h
+        ld (ix+6),0
+        ld (ix+9),0
+        inc hl
+        jr LN_STORE
+LN_NOTE:
+        ld d,a
+        and 3Fh
+        cp 04h
+        jr z,LN_EFFECT
+        ld a,d
+        and 0C0h
+        or c
+        ld (ix+0),a
+        inc hl
+        ld (ix+6),0
+        ld a,d
+        and 0C0h
+        jr nz,LN_TONE
+        ld a,(hl)                   ; noise: atn|control, length
+        ld (ix+4),a
+        inc hl
+        ld a,(hl)
+        ld (ix+5),a
+        inc hl
+        jr LN_ATN
+LN_TONE:
+        ld a,(hl)
+        ld (ix+3),a
+        inc hl
+        ld a,(hl)
+        ld (ix+4),a
+        inc hl
+        ld a,(hl)
+        ld (ix+5),a
+        inc hl
+        bit 0,d
+        jr z,LN_ATN
+        ld a,(hl)
+        ld (ix+6),a
+        inc hl
+        ld a,(hl)
+        ld (ix+7),a
+        inc hl
+LN_ATN: ld (ix+9),0
+        bit 1,d
+        jr z,LN_STORE
+        ld a,(hl)
+        ld (ix+8),a
+        inc hl
+        ld a,(hl)
+        ld (ix+9),a
+        inc hl
+LN_STORE:
+        ld (ix+1),l
+        ld (ix+2),h
+        ret
+LN_EFFECT:
+        ld a,d
+        and 0C0h
+        or 3Eh
+        ld (ix+0),a
+        ld (ix+1),l                 ; remember the effect note
+        ld (ix+2),h
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)                   ; DE = effect routine
+        inc hl                      ; HL = its data
+        ld a,c                      ; A = song number
+        push ix
+        call CALL_DE
+        pop ix
+        ret
+
+FIRST_AREA:                         ; IX = first song data area, Z if none
+        ld hl,(SND_LIST)
+        ld a,h
+        or l
+        ret z
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push hl
+        pop ix
+        or h
+        ret
+
+; SOUND_MAN: call once per frame after PLAY_SONGS
+SOUND_MAN_IMPL:
+        call FIRST_AREA
+        ret z
+SM1:    ld a,(ix+0)
+        or a
+        jr z,UPDATE_S_ON
+        inc a
+        call nz,AREA_TICK
+        ld de,10
+        add ix,de
+        jr SM1
+
+; Special effects.  An effect note is: header (channel | 04h), address of
+; the effect routine, then data for the routine.  When the note is reached
+; the routine is called with A = song number, HL = its data, IX = the song
+; data area (song number 62 is shown in the area).  Every frame after that
+; the routine's second entry, 7 bytes in, is called with IX = the area.
+; The effect may use area bytes 3-9 freely.  To finish, it calls
+; LEAVE_EFFECT with HL = the next note, then jumps to 02EEh.
+EFFECT_TICK:
+        ld l,(ix+1)
+        ld h,(ix+2)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,7
+        add hl,de
+        ex de,hl
+        push ix
+        call CALL_DE
+        pop ix
+        ret
+
+CALL_DE:
+        push de
+        ret
+
+; LEAVE_EFFECT (01D5h): IX = song data area, HL = next note.
+LEAVE_EFFECT_IMPL:
+        ld (ix+1),l
+        ld (ix+2),h
+        push ix                     ; find which song owns this area
+        pop de
+        ld b,1
+LE1:    call SONG_ENTRY
+        inc hl
+        inc hl
+        ld a,(hl)
+        cp e
+        jr nz,LE2
+        inc hl
+        ld a,(hl)
+        cp d
+        jr z,LE3
+LE2:    inc b
+        ld a,b
+        cp 62
+        jr c,LE1
+        ld b,1
+LE3:    ld c,b
+        jp LOAD_NOTE
+
+; UPDATE_S_ON: areas are scanned in order; the last active area that uses
+; a channel owns it
+UPDATE_S_ON:
+        ld hl,0
+        ld (S_ON0),hl
+        ld (S_ON1),hl
+        ld (S_ON2),hl
+        ld (S_ON3),hl
+        call FIRST_AREA
+        ret z
+US1:    ld a,(ix+0)
+        or a
+        ret z
+        cp 0FFh
+        jr z,US2
+        rlca
+        rlca
+        and 03h
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,S_ON0
+        add hl,de
+        push ix
+        pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+US2:    ld de,10
+        add ix,de
+        jr US1
+
+NIB_SWAP:                           ; A = A >> 4 (high nibble to low)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        ret
+
+; AREA_TICK: advance one song data area (IX) by one frame
+AREA_TICK:
+        ld a,(ix+0)
+        and 3Fh
+        cp 3Eh
+        jp z,EFFECT_TICK
+        ld a,(ix+9)                 ; attenuation sweep
+        or a
+        jr z,AT_FREQ
+        ld b,a
+        dec a
+        and 0Fh
+        jr nz,AT_CNT
+        ld a,b
+        call NIB_SWAP
+        ld c,a
+        ld a,b
+        and 0F0h
+        or c
+        ld (ix+9),a
+        ld a,(ix+8)
+        ld b,a
+        dec a
+        and 0Fh
+        jr nz,AT_STEP
+        ld (ix+9),0                 ; sweep finished
+        jr AT_FREQ
+AT_STEP:
+        ld c,a
+        ld a,b
+        and 0F0h
+        or c
+        ld (ix+8),a
+        ld a,b
+        and 0F0h
+        add a,(ix+4)
+        ld (ix+4),a
+        jr AT_FREQ
+AT_CNT: ld c,a
+        ld a,b
+        and 0F0h
+        or c
+        ld (ix+9),a
+AT_FREQ:
+        ld a,(ix+6)                 ; frequency sweep
+        or a
+        jr z,AT_DUR
+        ld b,a
+        dec a
+        and 0Fh
+        jr nz,AF_CNT
+        ld a,b
+        call NIB_SWAP
+        ld c,a
+        ld a,b
+        and 0F0h
+        or c
+        ld (ix+6),a
+        ld a,(ix+7)
+        ld e,a
+        add a,a
+        sbc a,a
+        ld d,a
+        ld l,(ix+3)
+        ld a,(ix+4)
+        and 03h
+        ld h,a
+        add hl,de
+        ld (ix+3),l
+        ld a,h
+        and 03h
+        ld h,a
+        ld a,(ix+4)
+        and 0FCh
+        or h
+        ld (ix+4),a
+        jr AT_DUR
+AF_CNT: ld c,a
+        ld a,b
+        and 0F0h
+        or c
+        ld (ix+6),a
+        ret
+AT_DUR: dec (ix+5)
+        ret nz
+        ld a,(ix+0)
+        and 3Fh
+        ld c,a
+        jp LOAD_NOTE
+
+; PLAY_SONGS: send the current note of each channel to the sound chip
+PLAY_SONGS_IMPL:
+        ld hl,(S_ON1)
+        ld c,0
+        call PS_TONE
+        ld hl,(S_ON2)
+        ld c,1
+        call PS_TONE
+        ld hl,(S_ON3)
+        ld c,2
+        call PS_TONE
+        ld hl,(S_ON0)
+        ld a,h
+        or l
+        jr nz,PSN1
+        ld a,0FFh
+        out (PSG_PORT),a
+        ret
+PSN1:   call IS_EFFECT
+        ret z
+        ld de,4
+        add hl,de
+        ld a,(hl)
+        and 07h
+        ld b,a
+        ld a,(SAVE_CTRL)
+        cp b
+        jr z,PSN2
+        ld a,b
+        ld (SAVE_CTRL),a
+        or 0E0h
+        out (PSG_PORT),a
+PSN2:   ld a,(hl)
+        call NIB_SWAP
+        or 0F0h
+        out (PSG_PORT),a
+        ret
+
+IS_EFFECT:                          ; HL = area -> Z if it is running an effect
+        ld a,(hl)
+        and 3Fh
+        cp 3Eh
+        ret
+
+PS_TONE:                            ; HL = area or 0, C = chip channel 0-2
+        ld a,c
+        rrca
+        rrca
+        rrca
+        ld b,a
+        ld a,h
+        or l
+        jr nz,PT1
+        ld a,b
+        or 9Fh
+        out (PSG_PORT),a
+        ret
+PT1:    call IS_EFFECT
+        ret z
+        inc hl
+        inc hl
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,e
+        and 0Fh
+        or b
+        or 80h
+        out (PSG_PORT),a
+        ld a,d
+        and 03h
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a
+        ld a,e
+        call NIB_SWAP
+        or c
+        out (PSG_PORT),a
+        ld a,d
+        call NIB_SWAP
+        or b
+        or 90h
+        out (PSG_PORT),a
+        ret
+
+        include "graphics.inc"
+
+;============================================================================
+;  Pascal-callable entry points: parameters are pushed as 16-bit words in
+;  declaration order; function results are returned in A and HL.
+;============================================================================
+PASCAL_RET:
+        ld de,(P_RET)
+        push de
+        ret
+
+ACTIVATEP:                          ; (object, load)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        pop hl
+        ld a,c
+        or a
+        jr z,APA
+        scf
+APA:    call ACTIVATE_IMPL
+        jp PASCAL_RET
+
+PUTOBJP:                            ; (object, b)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        pop ix
+        ld b,c
+        call PUTOBJ_IMPL
+        jp PASCAL_RET
+
+INIT_TABLEP:                        ; (table, address)
+        pop hl
+        ld (P_RET),hl
+        pop hl
+        pop bc
+        ld a,c
+        call INIT_TABLE_IMPL
+        jp PASCAL_RET
+
+GET_VRAMP:                          ; (table, start, buffer, count)
+        pop hl
+        ld (P_RET),hl
+        pop iy
+        pop hl
+        pop de
+        pop bc
+        ld a,c
+        call GET_VRAM_IMPL
+        jp PASCAL_RET
+
+PUT_VRAMP:                          ; (table, start, buffer, count)
+        pop hl
+        ld (P_RET),hl
+        pop iy
+        pop hl
+        pop de
+        pop bc
+        ld a,c
+        call PUT_VRAM_IMPL
+        jp PASCAL_RET
+
+INIT_SPR_ORDERP:                    ; (count)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        ld a,c
+        call INIT_SPR_ORDER_IMPL
+        jp PASCAL_RET
+
+WR_SPR_NM_TBLP:                     ; (count)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        ld a,c
+        call WR_SPR_NM_TBL_IMPL
+        jp PASCAL_RET
+
+INIT_TIMERP:                        ; (table, data)
+        pop hl
+        ld (P_RET),hl
+        pop de
+        pop hl
+        call INIT_TIMER_IMPL
+        jp PASCAL_RET
+
+FREE_SIGNALP:                       ; (signal)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        ld a,c
+        call FREE_SIGNAL_IMPL
+        jp PASCAL_RET
+
+REQUEST_SIGNALP:                    ; (length, repeat) : signal
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        pop hl
+        ld a,c
+        call REQUEST_SIGNAL_IMPL
+        ld l,a
+        ld h,0
+        jp PASCAL_RET
+
+TEST_SIGNALP:                       ; (signal) : boolean
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        ld a,c
+        call TEST_SIGNAL_IMPL
+        ld l,a
+        ld h,0
+        jp PASCAL_RET
+
+WRITE_REGISTERP:                    ; (register, value)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        pop de
+        ld b,e
+        call WRITE_REGISTER_IMPL
+        jp PASCAL_RET
+
+WRITE_VRAMP:                        ; (buffer, address, count)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        pop de
+        pop hl
+        call WRITE_VRAM_IMPL
+        jp PASCAL_RET
+
+READ_VRAMP:                         ; (buffer, address, count)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        pop de
+        pop hl
+        call READ_VRAM_IMPL
+        jp PASCAL_RET
+
+INIT_WRITERP:                       ; (size, address)
+        pop hl
+        ld (P_RET),hl
+        pop hl
+        pop bc
+        ld a,c
+        call INIT_WRITER_IMPL
+        jp PASCAL_RET
+
+SOUND_INITP:                        ; (count, list)
+        pop hl
+        ld (P_RET),hl
+        pop hl
+        pop bc
+        ld b,c
+        call SOUND_INIT_IMPL
+        jp PASCAL_RET
+
+PLAY_ITP:                           ; (song)
+        pop hl
+        ld (P_RET),hl
+        pop bc
+        ld b,c
+        call PLAY_IT_IMPL
+        jp PASCAL_RET
+
+;============================================================================
+;  Data
+;============================================================================
+SUBTITLE_TEXT:
+        db 7,"OPEN SOURCE BIOS",0
+        db 0FFh
+
+NOCART_TEXT:
+        db 11,"TURN GAME OFF",0
+        db 13,"BEFORE INSERTING",0
+        db 15,"CARTRIDGE OR",0
+        db 17,"EXPANSION MODULE.",0
+        db 21,1Dh,"2026 COLECOJAM",0
+        db 0FFh
+
+OPTION_TEXT:
+        db 1,"TO SELECT GAME OPTION,",0
+        db 3,"PRESS BUTTON ON KEYPAD.",0
+        db 6,"1 = SKILL 1/ONE PLAYER",0
+        db 8,"2 = SKILL 2/ONE PLAYER",0
+        db 10,"3 = SKILL 3/ONE PLAYER",0
+        db 12,"4 = SKILL 4/ONE PLAYER",0
+        db 15,"5 = SKILL 1/TWO PLAYERS",0
+        db 17,"6 = SKILL 2/TWO PLAYERS",0
+        db 19,"7 = SKILL 3/TWO PLAYERS",0
+        db 21,"8 = SKILL 4/TWO PLAYERS",0
+        db 0FFh
+
+;----------------------------------------------------------------------------
+; Entry wrappers: these routines use IX/IY internally; callers get both back
+;----------------------------------------------------------------------------
+REFLECT_VERTICAL_SAFE:
+        push ix
+        push iy
+        call REFLECT_VERTICAL_IMPL
+        jr POP_IX_IY
+REFLECT_HORIZONTAL_SAFE:
+        push ix
+        push iy
+        call REFLECT_HORIZONTAL_IMPL
+        jr POP_IX_IY
+ROTATE_90_SAFE:
+        push ix
+        push iy
+        call ROTATE_90_IMPL
+        jr POP_IX_IY
+ENLARGE_SAFE:
+        push ix
+        push iy
+        call ENLARGE_IMPL
+        jr POP_IX_IY
+WRITER_SAFE:
+        push ix
+        push iy
+        call WRITER_IMPL
+        jr POP_IX_IY
+PLAY_IT_SAFE:
+        push ix
+        push iy
+        call PLAY_IT_IMPL
+        jr POP_IX_IY
+SOUND_MAN_SAFE:
+        push ix
+        push iy
+        call SOUND_MAN_IMPL
+        jr POP_IX_IY
+ACTIVATE_SAFE:
+        push ix
+        push iy
+        call ACTIVATE_IMPL
+        jr POP_IX_IY
+PUTOBJ_SAFE:
+        push ix
+        push iy
+        call PUTOBJ_IMPL
+        jr POP_IX_IY
+POP_IX_IY:
+        pop iy
+        pop ix
+        ret
+
+        include "logo.inc"
+        include "font.inc"
+
+END_OF_CODE:
+        assert END_OF_CODE <= 1F61h, "code overlaps the jump table"
+
+;============================================================================
+;  OS 7 jump table (fixed addresses)
+;============================================================================
+        org 1F61h
+PLAY_SONGS:             jp PLAY_SONGS_IMPL
+ACTIVATEP_E:            jp ACTIVATEP
+PUTOBJP_E:              jp PUTOBJP
+REFLECT_VERTICAL:       jp REFLECT_VERTICAL_SAFE
+REFLECT_HORIZONTAL:     jp REFLECT_HORIZONTAL_SAFE
+ROTATE_90:              jp ROTATE_90_SAFE
+ENLARGE:                jp ENLARGE_SAFE
+CONTROLLER_SCAN:        jp CONTROLLER_SCAN_IMPL
+DECODER:                jp DECODER_IMPL
+GAME_OPT:               jp GAME_OPT_IMPL
+LOAD_ASCII:             jp LOAD_ASCII_IMPL
+FILL_VRAM:              jp FILL_VRAM_IMPL
+MODE_1:                 jp MODE_1_IMPL
+UPDATE_SPINNER:         jp UPDATE_SPINNER_IMPL
+INIT_TABLEP_E:          jp INIT_TABLEP
+GET_VRAMP_E:            jp GET_VRAMP
+PUT_VRAMP_E:            jp PUT_VRAMP
+INIT_SPR_ORDERP_E:      jp INIT_SPR_ORDERP
+WR_SPR_NM_TBLP_E:       jp WR_SPR_NM_TBLP
+INIT_TIMERP_E:          jp INIT_TIMERP
+FREE_SIGNALP_E:         jp FREE_SIGNALP
+REQUEST_SIGNALP_E:      jp REQUEST_SIGNALP
+TEST_SIGNALP_E:         jp TEST_SIGNALP
+WRITE_REGISTERP_E:      jp WRITE_REGISTERP
+WRITE_VRAMP_E:          jp WRITE_VRAMP
+READ_VRAMP_E:           jp READ_VRAMP
+INIT_WRITERP_E:         jp INIT_WRITERP
+SOUND_INITP_E:          jp SOUND_INITP
+PLAY_ITP_E:             jp PLAY_ITP
+INIT_TABLE:             jp INIT_TABLE_IMPL
+GET_VRAM:               jp GET_VRAM_IMPL
+PUT_VRAM:               jp PUT_VRAM_IMPL
+INIT_SPR_ORDER:         jp INIT_SPR_ORDER_IMPL
+WR_SPR_NM_TBL:          jp WR_SPR_NM_TBL_IMPL
+INIT_TIMER:             jp INIT_TIMER_IMPL
+FREE_SIGNAL:            jp FREE_SIGNAL_IMPL
+REQUEST_SIGNAL:         jp REQUEST_SIGNAL_IMPL
+TEST_SIGNAL:            jp TEST_SIGNAL_IMPL
+TIME_MGR:               jp TIME_MGR_IMPL
+TURN_OFF_SOUND:         jp TURN_OFF_SOUND_IMPL
+WRITE_REGISTER:         jp WRITE_REGISTER_IMPL
+READ_REGISTER:          jp READ_REGISTER_IMPL
+WRITE_VRAM:             jp WRITE_VRAM_IMPL
+READ_VRAM:              jp READ_VRAM_IMPL
+INIT_WRITER:            jp INIT_WRITER_IMPL
+WRITER:                 jp WRITER_SAFE
+POLLER:                 jp POLLER_IMPL
+SOUND_INIT:             jp SOUND_INIT_IMPL
+PLAY_IT:                jp PLAY_IT_SAFE
+SOUND_MAN:              jp SOUND_MAN_SAFE
+ACTIVATE:               jp ACTIVATE_SAFE
+PUTOBJ:                 jp PUTOBJ_SAFE
+RAND_GEN:               jp RAND_GEN_IMPL
+
+        assert PLAY_SONGS == 1F61h
+        assert INIT_TABLE == 1FB8h
+        assert PUT_VRAM == 1FBEh
+        assert WRITE_VRAM == 1FDFh
+        assert POLLER == 1FEBh
+        assert RAND_GEN == 1FFDh
+        assert $ == 2000h
