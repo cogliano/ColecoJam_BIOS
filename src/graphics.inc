@@ -31,6 +31,9 @@ ACTIVATE_IMPL:
         push af
         push hl
         pop ix
+        ld l,(ix+2)                 ; STATUS frame number starts at 0
+        ld h,(ix+3)                 ; (Donkey Kong sets only X and Y)
+        ld (hl),0
         ld l,(ix+0)
         ld h,(ix+1)
         ld a,(hl)

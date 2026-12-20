@@ -81,7 +81,7 @@ redistribute a build made that way unless you have the right to.
   the independent decoder in the `z80` package.
 - `tests/run_tests.py` boots the ROM in a small ColecoVision emulator
   (`tests/cvemu.py`: Z80, TMS9918A video, controllers, sound-chip log) and runs
-  137 checks. They cover title timing and skipping, both header types, the
+  138 checks. They cover title timing and skipping, both header types, the
   no-cartridge screen, every VDP, controller, timer, sound and object routine,
   the transforms, the Pascal entry points, and that nothing is ever written
   into ROM.
@@ -184,6 +184,14 @@ Version 1.8 (Smurf Rescue in Gargamel's Castle):
   wrong place and the scenery came out as solid pink.
 - The Pascal-entry parameter lists for `INIT_TIMERP`, `REQUEST_SIGNALP`
   and `SOUND_INITP` now match what games pass.
+
+Version 1.9: `ACTIVATE` resets the object's STATUS frame number to 0.
+At the end of each level Donkey Kong activates a small object, fills in
+only its X and Y, and draws it. The frame number was left over from the
+previous level (3, for an object with two frames), so `PUTOBJ` read a
+garbage frame and copied hundreds of bytes into the name table. That is
+why the next level's background was scrambled when it was reached by
+finishing a level, though not when it was the first screen drawn.
 
 The following are still best-effort reconstructions to check against real
 cartridges:

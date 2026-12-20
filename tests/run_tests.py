@@ -451,6 +451,8 @@ poke(cv, 0x7030, [1, 100, 0, 50, 0, 0])
 cv.call(E['ACTIVATE'], dict(hl=0x7000, f=1))
 check('ACTIVATE loads sprite generators', bytes(cv.vdp.vram[0x3800 + 64:0x3800 + 96]) == b'\xFF' * 32)
 check('ACTIVATE sets NEXT_GEN = FIRST_GEN_NAME + NUMGEN', cv.m.memory[0x7035] == 12)
+check('ACTIVATE resets the STATUS frame number to 0 (Donkey Kong)', cv.m.memory[0x7030] == 0, cv.m.memory[0x7030])
+cv.m.memory[0x7030] = 1
 cv.call(E['PUTOBJ'], dict(ix=0x7000, b=0))
 check('PUTOBJ (object in IX) writes y, x, name, colour', bytes(cv.vdp.vram[0x1B0C:0x1B10]) == bytes([50, 100, 12, 6]), bytes(cv.vdp.vram[0x1B0C:0x1B10]).hex())
 poke(cv, 0x7030, [0, 0xF0, 0xFF, 10, 0])                # x = -16

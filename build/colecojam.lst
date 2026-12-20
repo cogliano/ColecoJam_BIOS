@@ -38,8 +38,8 @@
 0060  C9                               ret
 0066  C3 21 80                         jp 8021h
 0069  3C                       AMERICA:        db 60
-006A  2F 1A                    ASCII_TABLE:    dw FONT_A
-006C  A7 19                    NUMBER_TABLE:   dw FONT_0
+006A  37 1A                    ASCII_TABLE:    dw FONT_A
+006C  AF 19                    NUMBER_TABLE:   dw FONT_0
 006E  7B                               ld a,e
 006F  D3 BF                            out (VDP_CTRL),a
 0071  7A                               ld a,d
@@ -132,7 +132,7 @@
 032E  06 03                            ld b,3
 0330  C5                               push bc
 0331  D5                               push de
-0332  21 0F 19                         ld hl,FONT_BASE
+0332  21 17 19                         ld hl,FONT_BASE
 0335  01 00 03                         ld bc,(FONT_LAST-FONT_FIRST+1)*8
 0338  CD 8B 04                         call WRITE_VRAM_IMPL
 033B  E1                               pop hl
@@ -141,15 +141,15 @@
 0340  EB                               ex de,hl
 0341  C1                               pop bc
 0342  10 EC                            djnz TD_FONT
-0344  21 5F 16                         ld hl,LOGO_PAT
+0344  21 67 16                         ld hl,LOGO_PAT
 0347  11 00 04                         ld de,80h*8
 034A  01 58 01                         ld bc,LOGO_TILES*8
 034D  CD 8B 04                         call WRITE_VRAM_IMPL
-0350  21 B7 17                         ld hl,LOGO_COL
+0350  21 BF 17                         ld hl,LOGO_COL
 0353  11 00 24                         ld de,2000h+80h*8
 0356  01 58 01                         ld bc,LOGO_TILES*8
 0359  CD 8B 04                         call WRITE_VRAM_IMPL
-035C  21 2F 16                         ld hl,LOGO_MAP
+035C  21 37 16                         ld hl,LOGO_MAP
 035F  11 84 18                         ld de,1800h + LOGO_TOP*32 + (32-LOGO_COLS)/2
 0362  06 02                            ld b,LOGO_ROWS
 0364  C5                       TD_ROW: push bc
@@ -579,7 +579,7 @@
 061A  3A CB 73                         ld a,(QUEUE_HEAD)
 061D  B9                               cp c
 061E  C1                               pop bc
-061F  CA A9 0D                         jp z,PUTOBJ_NOW
+061F  CA B1 0D                         jp z,PUTOBJ_NOW
 0622  3A CC 73                         ld a,(QUEUE_TAIL)
 0625  C5                               push bc
 0626  CD F8 05                         call QUEUE_ENTRY
@@ -609,7 +609,7 @@
 064D  46                               ld b,(hl)
 064E  D5                               push de
 064F  DD E1                            pop ix
-0651  CD A9 0D                         call PUTOBJ_NOW
+0651  CD B1 0D                         call PUTOBJ_NOW
 0654  3A CB 73                         ld a,(QUEUE_HEAD)
 0657  CD 05 06                         call QUEUE_NEXT
 065A  32 CB 73                         ld (QUEUE_HEAD),a
@@ -677,7 +677,7 @@
 06D1  11 E8 00                         ld de,FONT_FIRST*8
 06D4  19                               add hl,de
 06D5  EB                               ex de,hl
-06D6  21 0F 19                         ld hl,FONT_BASE
+06D6  21 17 19                         ld hl,FONT_BASE
 06D9  01 00 03                         ld bc,(FONT_LAST-FONT_FIRST+1)*8
 06DC  C3 8B 04                         jp WRITE_VRAM_IMPL
 06DF  21 00 00                         ld hl,0000h
@@ -1588,1504 +1588,1507 @@
 0CCF  F5                               push af
 0CD0  E5                               push hl
 0CD1  DD E1                            pop ix
-0CD3  DD 6E 00                         ld l,(ix+0)
-0CD6  DD 66 01                         ld h,(ix+1)
-0CD9  7E                               ld a,(hl)
-0CDA  E6 0F                            and 0Fh
-0CDC  FE 04                            cp 4
-0CDE  38 29                            jr c,AC_SIMPLE
-0CE0  7E                               ld a,(hl)
-0CE1  0F                               rrca
-0CE2  0F                               rrca
-0CE3  0F                               rrca
-0CE4  0F                               rrca
-0CE5  E6 0F                            and 0Fh
-0CE7  47                               ld b,a
-0CE8  11 04 00                         ld de,4
-0CEB  DD 19                            add ix,de
-0CED  F1                               pop af
-0CEE  04                               inc b
-0CEF  05                               dec b
-0CF0  C8                               ret z
-0CF1  C5                       AC2:    push bc
-0CF2  F5                               push af
-0CF3  DD E5                            push ix
-0CF5  DD 6E 00                         ld l,(ix+0)
-0CF8  DD 66 01                         ld h,(ix+1)
-0CFB  CD CF 0C                         call ACTIVATE_IMPL
-0CFE  DD E1                            pop ix
-0D00  F1                               pop af
-0D01  C1                               pop bc
-0D02  DD 23                            inc ix
-0D04  DD 23                            inc ix
-0D06  10 E9                            djnz AC2
-0D08  C9                               ret
-0D09  4F                               ld c,a
-0D0A  FE 02                            cp 2
-0D0C  30 16                            jr nc,AC_NG
-0D0E  E5                               push hl
-0D0F  DD 6E 04                         ld l,(ix+4)
-0D12  DD 66 05                         ld h,(ix+5)
-0D15  CB 7C                            bit 7,h
-0D17  3E 80                            ld a,80h
-0D19  CC 0C 0E                         call z,OSB_PUT
-0D1C  E1                               pop hl
-0D1D  79                               ld a,c
-0D1E  FE 01                            cp 1
-0D20  20 02                            jr nz,AC_NG
-0D22  F1                               pop af
-0D23  C9                               ret
-0D24  23                       AC_NG:  inc hl
-0D25  5E                               ld e,(hl)
-0D26  23                               inc hl
-0D27  79                               ld a,c
-0D28  FE 02                            cp 2
-0D2A  30 08                            jr nc,AC_SPR
-0D2C  46                               ld b,(hl)
-0D2D  23                               inc hl
-0D2E  7E                               ld a,(hl)
-0D2F  23                               inc hl
-0D30  66                               ld h,(hl)
-0D31  6F                               ld l,a
-0D32  18 07                            jr AC_HAVE
-0D34  7E                       AC_SPR: ld a,(hl)
+0CD3  DD 6E 02                         ld l,(ix+2)
+0CD6  DD 66 03                         ld h,(ix+3)
+0CD9  36 00                            ld (hl),0
+0CDB  DD 6E 00                         ld l,(ix+0)
+0CDE  DD 66 01                         ld h,(ix+1)
+0CE1  7E                               ld a,(hl)
+0CE2  E6 0F                            and 0Fh
+0CE4  FE 04                            cp 4
+0CE6  38 29                            jr c,AC_SIMPLE
+0CE8  7E                               ld a,(hl)
+0CE9  0F                               rrca
+0CEA  0F                               rrca
+0CEB  0F                               rrca
+0CEC  0F                               rrca
+0CED  E6 0F                            and 0Fh
+0CEF  47                               ld b,a
+0CF0  11 04 00                         ld de,4
+0CF3  DD 19                            add ix,de
+0CF5  F1                               pop af
+0CF6  04                               inc b
+0CF7  05                               dec b
+0CF8  C8                               ret z
+0CF9  C5                       AC2:    push bc
+0CFA  F5                               push af
+0CFB  DD E5                            push ix
+0CFD  DD 6E 00                         ld l,(ix+0)
+0D00  DD 66 01                         ld h,(ix+1)
+0D03  CD CF 0C                         call ACTIVATE_IMPL
+0D06  DD E1                            pop ix
+0D08  F1                               pop af
+0D09  C1                               pop bc
+0D0A  DD 23                            inc ix
+0D0C  DD 23                            inc ix
+0D0E  10 E9                            djnz AC2
+0D10  C9                               ret
+0D11  4F                               ld c,a
+0D12  FE 02                            cp 2
+0D14  30 16                            jr nc,AC_NG
+0D16  E5                               push hl
+0D17  DD 6E 04                         ld l,(ix+4)
+0D1A  DD 66 05                         ld h,(ix+5)
+0D1D  CB 7C                            bit 7,h
+0D1F  3E 80                            ld a,80h
+0D21  CC 14 0E                         call z,OSB_PUT
+0D24  E1                               pop hl
+0D25  79                               ld a,c
+0D26  FE 01                            cp 1
+0D28  20 02                            jr nz,AC_NG
+0D2A  F1                               pop af
+0D2B  C9                               ret
+0D2C  23                       AC_NG:  inc hl
+0D2D  5E                               ld e,(hl)
+0D2E  23                               inc hl
+0D2F  79                               ld a,c
+0D30  FE 02                            cp 2
+0D32  30 08                            jr nc,AC_SPR
+0D34  46                               ld b,(hl)
 0D35  23                               inc hl
-0D36  56                               ld d,(hl)
+0D36  7E                               ld a,(hl)
 0D37  23                               inc hl
-0D38  46                               ld b,(hl)
+0D38  66                               ld h,(hl)
 0D39  6F                               ld l,a
-0D3A  62                               ld h,d
-0D3B  E5                               push hl
-0D3C  DD 6E 02                         ld l,(ix+2)
-0D3F  DD 66 03                         ld h,(ix+3)
-0D42  D5                               push de
-0D43  11 05 00                         ld de,5
-0D46  19                               add hl,de
-0D47  D1                               pop de
-0D48  7B                               ld a,e
-0D49  80                               add a,b
-0D4A  77                               ld (hl),a
-0D4B  E1                               pop hl
-0D4C  F1                               pop af
-0D4D  D0                               ret nc
-0D4E  16 00                            ld d,0
-0D50  C5                               push bc
-0D51  48                               ld c,b
-0D52  06 00                            ld b,0
-0D54  C5                               push bc
-0D55  FD E1                            pop iy
-0D57  C1                               pop bc
-0D58  79                               ld a,c
-0D59  FE 02                            cp 2
-0D5B  3E 01                            ld a,1
-0D5D  30 02                            jr nc,AC4
-0D5F  3E 03                            ld a,3
-0D61  E5                       AC4:    push hl
-0D62  D5                               push de
-0D63  C5                               push bc
-0D64  CD AE 05                         call PUT_VRAM_NOW
-0D67  C1                               pop bc
-0D68  D1                               pop de
-0D69  E1                               pop hl
-0D6A  79                               ld a,c
-0D6B  FE 02                            cp 2
-0D6D  D0                               ret nc
-0D6E  CD DC 04                         call IS_MODE2
-0D71  C8                               ret z
-0D72  3E 02                            ld a,2
-0D74  F5                       AC4A:   push af
-0D75  E5                               push hl
-0D76  D5                               push de
-0D77  C5                               push bc
-0D78  82                               add a,d
-0D79  3D                               dec a
-0D7A  57                               ld d,a
-0D7B  3E 03                            ld a,3
-0D7D  CD AE 05                         call PUT_VRAM_NOW
-0D80  C1                               pop bc
-0D81  D1                               pop de
-0D82  E1                               pop hl
-0D83  F1                               pop af
-0D84  3D                               dec a
-0D85  20 ED                            jr nz,AC4A
-0D87  D5                               push de
-0D88  58                               ld e,b
-0D89  16 00                            ld d,0
-0D8B  EB                               ex de,hl
-0D8C  29                               add hl,hl
-0D8D  29                               add hl,hl
-0D8E  29                               add hl,hl
-0D8F  19                               add hl,de
-0D90  D1                               pop de
-0D91  06 03                            ld b,3
-0D93  C5                       AC5:    push bc
-0D94  E5                               push hl
-0D95  D5                               push de
-0D96  3E 04                            ld a,4
-0D98  CD AE 05                         call PUT_VRAM_NOW
-0D9B  D1                               pop de
-0D9C  E1                               pop hl
-0D9D  C1                               pop bc
-0D9E  14                               inc d
-0D9F  10 F2                            djnz AC5
-0DA1  C9                               ret
-0DA2  3A C6 73                         ld a,(DEFER_WRITES)
-0DA5  B7                               or a
-0DA6  C2 0F 06                         jp nz,QUEUE_ADD
-0DA9  DD 6E 00                         ld l,(ix+0)
-0DAC  DD 66 01                         ld h,(ix+1)
-0DAF  7E                               ld a,(hl)
-0DB0  E6 0F                            and 0Fh
-0DB2  CA 15 0F                         jp z,PO_SEMI
-0DB5  3D                               dec a
-0DB6  CA 3A 10                         jp z,PO_MOBILE
-0DB9  3D                               dec a
-0DBA  0E 08                            ld c,8
-0DBC  CA 46 0F                         jp z,PO_SPRITE
-0DBF  3D                               dec a
-0DC0  0E 20                            ld c,32
-0DC2  CA 46 0F                         jp z,PO_SPRITE
-0DC5  C3 B8 0F                         jp PO_COMPLEX
-0DC8  DD 6E 02                         ld l,(ix+2)
-0DCB  DD 66 03                         ld h,(ix+3)
-0DCE  7E                               ld a,(hl)
-0DCF  23                               inc hl
-0DD0  5E                               ld e,(hl)
-0DD1  23                               inc hl
-0DD2  56                               ld d,(hl)
-0DD3  23                               inc hl
-0DD4  4E                               ld c,(hl)
-0DD5  23                               inc hl
-0DD6  46                               ld b,(hl)
-0DD7  C9                               ret
-0DD8  CB 2C                            sra h
-0DDA  CB 1D                            rr l
-0DDC  CB 2C                            sra h
-0DDE  CB 1D                            rr l
+0D3A  18 07                            jr AC_HAVE
+0D3C  7E                       AC_SPR: ld a,(hl)
+0D3D  23                               inc hl
+0D3E  56                               ld d,(hl)
+0D3F  23                               inc hl
+0D40  46                               ld b,(hl)
+0D41  6F                               ld l,a
+0D42  62                               ld h,d
+0D43  E5                               push hl
+0D44  DD 6E 02                         ld l,(ix+2)
+0D47  DD 66 03                         ld h,(ix+3)
+0D4A  D5                               push de
+0D4B  11 05 00                         ld de,5
+0D4E  19                               add hl,de
+0D4F  D1                               pop de
+0D50  7B                               ld a,e
+0D51  80                               add a,b
+0D52  77                               ld (hl),a
+0D53  E1                               pop hl
+0D54  F1                               pop af
+0D55  D0                               ret nc
+0D56  16 00                            ld d,0
+0D58  C5                               push bc
+0D59  48                               ld c,b
+0D5A  06 00                            ld b,0
+0D5C  C5                               push bc
+0D5D  FD E1                            pop iy
+0D5F  C1                               pop bc
+0D60  79                               ld a,c
+0D61  FE 02                            cp 2
+0D63  3E 01                            ld a,1
+0D65  30 02                            jr nc,AC4
+0D67  3E 03                            ld a,3
+0D69  E5                       AC4:    push hl
+0D6A  D5                               push de
+0D6B  C5                               push bc
+0D6C  CD AE 05                         call PUT_VRAM_NOW
+0D6F  C1                               pop bc
+0D70  D1                               pop de
+0D71  E1                               pop hl
+0D72  79                               ld a,c
+0D73  FE 02                            cp 2
+0D75  D0                               ret nc
+0D76  CD DC 04                         call IS_MODE2
+0D79  C8                               ret z
+0D7A  3E 02                            ld a,2
+0D7C  F5                       AC4A:   push af
+0D7D  E5                               push hl
+0D7E  D5                               push de
+0D7F  C5                               push bc
+0D80  82                               add a,d
+0D81  3D                               dec a
+0D82  57                               ld d,a
+0D83  3E 03                            ld a,3
+0D85  CD AE 05                         call PUT_VRAM_NOW
+0D88  C1                               pop bc
+0D89  D1                               pop de
+0D8A  E1                               pop hl
+0D8B  F1                               pop af
+0D8C  3D                               dec a
+0D8D  20 ED                            jr nz,AC4A
+0D8F  D5                               push de
+0D90  58                               ld e,b
+0D91  16 00                            ld d,0
+0D93  EB                               ex de,hl
+0D94  29                               add hl,hl
+0D95  29                               add hl,hl
+0D96  29                               add hl,hl
+0D97  19                               add hl,de
+0D98  D1                               pop de
+0D99  06 03                            ld b,3
+0D9B  C5                       AC5:    push bc
+0D9C  E5                               push hl
+0D9D  D5                               push de
+0D9E  3E 04                            ld a,4
+0DA0  CD AE 05                         call PUT_VRAM_NOW
+0DA3  D1                               pop de
+0DA4  E1                               pop hl
+0DA5  C1                               pop bc
+0DA6  14                               inc d
+0DA7  10 F2                            djnz AC5
+0DA9  C9                               ret
+0DAA  3A C6 73                         ld a,(DEFER_WRITES)
+0DAD  B7                               or a
+0DAE  C2 0F 06                         jp nz,QUEUE_ADD
+0DB1  DD 6E 00                         ld l,(ix+0)
+0DB4  DD 66 01                         ld h,(ix+1)
+0DB7  7E                               ld a,(hl)
+0DB8  E6 0F                            and 0Fh
+0DBA  CA 1D 0F                         jp z,PO_SEMI
+0DBD  3D                               dec a
+0DBE  CA 42 10                         jp z,PO_MOBILE
+0DC1  3D                               dec a
+0DC2  0E 08                            ld c,8
+0DC4  CA 4E 0F                         jp z,PO_SPRITE
+0DC7  3D                               dec a
+0DC8  0E 20                            ld c,32
+0DCA  CA 4E 0F                         jp z,PO_SPRITE
+0DCD  C3 C0 0F                         jp PO_COMPLEX
+0DD0  DD 6E 02                         ld l,(ix+2)
+0DD3  DD 66 03                         ld h,(ix+3)
+0DD6  7E                               ld a,(hl)
+0DD7  23                               inc hl
+0DD8  5E                               ld e,(hl)
+0DD9  23                               inc hl
+0DDA  56                               ld d,(hl)
+0DDB  23                               inc hl
+0DDC  4E                               ld c,(hl)
+0DDD  23                               inc hl
+0DDE  46                               ld b,(hl)
+0DDF  C9                               ret
 0DE0  CB 2C                            sra h
 0DE2  CB 1D                            rr l
-0DE4  C9                               ret
-0DE5  CD D8 0D                         call ASR3
-0DE8  7C                               ld a,h
-0DE9  B7                               or a
-0DEA  28 0B                            jr z,PP_POS
-0DEC  3C                               inc a
-0DED  28 0F                            jr z,PP_NEG
-0DEF  CB 7C                            bit 7,h
-0DF1  3E 80                            ld a,80h
-0DF3  C0                               ret nz
-0DF4  3E 7F                            ld a,7Fh
-0DF6  C9                               ret
-0DF7  7D                       PP_POS: ld a,l
-0DF8  CB 7F                            bit 7,a
-0DFA  C8                               ret z
-0DFB  3E 7F                            ld a,7Fh
-0DFD  C9                               ret
-0DFE  7D                       PP_NEG: ld a,l
-0DFF  CB 7F                            bit 7,a
-0E01  C0                               ret nz
-0E02  3E 80                            ld a,80h
-0E04  C9                               ret
-0E05  7C                               ld a,h
-0E06  FE 70                            cp 70h
-0E08  38 11                            jr c,VPEEK
-0E0A  7E                               ld a,(hl)
-0E0B  C9                               ret
-0E0C  C5                               push bc
-0E0D  4F                               ld c,a
-0E0E  7C                               ld a,h
-0E0F  FE 70                            cp 70h
-0E11  38 03                            jr c,OSP_V
-0E13  71                               ld (hl),c
-0E14  C1                               pop bc
-0E15  C9                               ret
-0E16  CD 28 0E                 OSP_V:  call VPOKE
-0E19  C1                               pop bc
-0E1A  C9                               ret
-0E1B  7D                               ld a,l
-0E1C  D3 BF                            out (VDP_CTRL),a
-0E1E  7C                               ld a,h
-0E1F  E6 3F                            and 3Fh
-0E21  D3 BF                            out (VDP_CTRL),a
-0E23  00                               nop
-0E24  00                               nop
-0E25  DB BE                            in a,(VDP_DATA)
-0E27  C9                               ret
-0E28  7D                               ld a,l
+0DE4  CB 2C                            sra h
+0DE6  CB 1D                            rr l
+0DE8  CB 2C                            sra h
+0DEA  CB 1D                            rr l
+0DEC  C9                               ret
+0DED  CD E0 0D                         call ASR3
+0DF0  7C                               ld a,h
+0DF1  B7                               or a
+0DF2  28 0B                            jr z,PP_POS
+0DF4  3C                               inc a
+0DF5  28 0F                            jr z,PP_NEG
+0DF7  CB 7C                            bit 7,h
+0DF9  3E 80                            ld a,80h
+0DFB  C0                               ret nz
+0DFC  3E 7F                            ld a,7Fh
+0DFE  C9                               ret
+0DFF  7D                       PP_POS: ld a,l
+0E00  CB 7F                            bit 7,a
+0E02  C8                               ret z
+0E03  3E 7F                            ld a,7Fh
+0E05  C9                               ret
+0E06  7D                       PP_NEG: ld a,l
+0E07  CB 7F                            bit 7,a
+0E09  C0                               ret nz
+0E0A  3E 80                            ld a,80h
+0E0C  C9                               ret
+0E0D  7C                               ld a,h
+0E0E  FE 70                            cp 70h
+0E10  38 11                            jr c,VPEEK
+0E12  7E                               ld a,(hl)
+0E13  C9                               ret
+0E14  C5                               push bc
+0E15  4F                               ld c,a
+0E16  7C                               ld a,h
+0E17  FE 70                            cp 70h
+0E19  38 03                            jr c,OSP_V
+0E1B  71                               ld (hl),c
+0E1C  C1                               pop bc
+0E1D  C9                               ret
+0E1E  CD 30 0E                 OSP_V:  call VPOKE
+0E21  C1                               pop bc
+0E22  C9                               ret
+0E23  7D                               ld a,l
+0E24  D3 BF                            out (VDP_CTRL),a
+0E26  7C                               ld a,h
+0E27  E6 3F                            and 3Fh
 0E29  D3 BF                            out (VDP_CTRL),a
-0E2B  7C                               ld a,h
-0E2C  E6 3F                            and 3Fh
-0E2E  F6 40                            or 40h
-0E30  D3 BF                            out (VDP_CTRL),a
-0E32  79                               ld a,c
-0E33  D3 BE                            out (VDP_DATA),a
-0E35  C9                               ret
-0E36  6A                               ld l,d
-0E37  26 00                            ld h,0
-0E39  29                               add hl,hl
-0E3A  29                               add hl,hl
-0E3B  29                               add hl,hl
-0E3C  29                               add hl,hl
-0E3D  29                               add hl,hl
-0E3E  7D                               ld a,l
-0E3F  83                               add a,e
-0E40  6F                               ld l,a
-0E41  D5                               push de
-0E42  ED 5B F6 73                      ld de,(PATTERNNAMETBL)
-0E46  19                               add hl,de
-0E47  D1                               pop de
-0E48  C9                               ret
-0E49  F5                               push af
-0E4A  D5                               push de
-0E4B  C5                               push bc
-0E4C  FD E5                            push iy
-0E4E  FD 21 02 00                      ld iy,2
-0E52  FD 39                            add iy,sp
-0E54  FD 72 04                         ld (iy+4),d
-0E57  78                               ld a,b
-0E58  B7                               or a
-0E59  28 4D                            jr z,FX_DONE
-0E5B  FD 5E 02                 FX_ROW: ld e,(iy+2)
-0E5E  FD 4E 00                         ld c,(iy+0)
-0E61  79                               ld a,c
-0E62  B7                               or a
-0E63  28 3E                            jr z,FX_NR
-0E65  C5                               push bc
-0E66  FD 56 04                         ld d,(iy+4)
-0E69  7B                               ld a,e
-0E6A  FE 20                            cp 32
-0E6C  30 25                            jr nc,FX_OFF
-0E6E  7A                               ld a,d
-0E6F  FE 18                            cp 24
-0E71  30 20                            jr nc,FX_OFF
-0E73  E5                               push hl
-0E74  CD 36 0E                         call NAME_ADDR
-0E77  FD 7E 05                         ld a,(iy+5)
-0E7A  B7                               or a
-0E7B  20 0B                            jr nz,FX_RD
-0E7D  E3                               ex (sp),hl
-0E7E  CD 05 0E                         call OSB_GET
-0E81  E3                               ex (sp),hl
-0E82  4F                               ld c,a
-0E83  CD 28 0E                         call VPOKE
-0E86  18 08                            jr FX_NX
-0E88  CD 1B 0E                 FX_RD:  call VPEEK
-0E8B  E1                               pop hl
-0E8C  E5                               push hl
-0E8D  CD 0C 0E                         call OSB_PUT
-0E90  E1                       FX_NX:  pop hl
-0E91  18 0A                            jr FX_NEXT
-0E93  FD 7E 05                 FX_OFF: ld a,(iy+5)
-0E96  B7                               or a
-0E97  28 04                            jr z,FX_NEXT
-0E99  AF                               xor a
-0E9A  CD 0C 0E                         call OSB_PUT
-0E9D  23                               inc hl
-0E9E  1C                               inc e
-0E9F  C1                               pop bc
-0EA0  0D                               dec c
-0EA1  20 C2                            jr nz,FX_CELL
-0EA3  FD 34 04                 FX_NR:  inc (iy+4)
-0EA6  10 B3                            djnz FX_ROW
-0EA8  FD E1                            pop iy
-0EAA  C1                               pop bc
-0EAB  D1                               pop de
-0EAC  F1                               pop af
-0EAD  C9                               ret
-0EAE  AF                               xor a
-0EAF  C3 49 0E                         jp FRAME_XFER
-0EB2  3E 01                            ld a,1
-0EB4  C3 49 0E                         jp FRAME_XFER
-0EB7  E5                               push hl
-0EB8  6A                               ld l,d
-0EB9  26 00                            ld h,0
-0EBB  29                               add hl,hl
-0EBC  29                               add hl,hl
-0EBD  29                               add hl,hl
-0EBE  29                               add hl,hl
-0EBF  29                               add hl,hl
-0EC0  16 00                            ld d,0
-0EC2  19                               add hl,de
-0EC3  EB                               ex de,hl
-0EC4  E1                               pop hl
-0EC5  C9                               ret
-0EC6  CB 7C                            bit 7,h
-0EC8  C0                               ret nz
-0EC9  7B                               ld a,e
-0ECA  CD 0C 0E                         call OSB_PUT
-0ECD  23                               inc hl
-0ECE  7A                               ld a,d
-0ECF  CD 0C 0E                         call OSB_PUT
-0ED2  23                               inc hl
-0ED3  79                               ld a,c
-0ED4  CD 0C 0E                         call OSB_PUT
-0ED7  23                               inc hl
-0ED8  78                               ld a,b
-0ED9  CD 0C 0E                         call OSB_PUT
-0EDC  23                               inc hl
-0EDD  C3 B2 0E                         jp GET_BKGRND
-0EE0  CB 7C                            bit 7,h
-0EE2  C0                               ret nz
-0EE3  CD 05 0E                         call OSB_GET
-0EE6  FE 80                            cp 80h
-0EE8  C8                               ret z
-0EE9  5F                               ld e,a
-0EEA  3E 80                            ld a,80h
-0EEC  CD 0C 0E                         call OSB_PUT
-0EEF  23                               inc hl
-0EF0  CD 05 0E                         call OSB_GET
-0EF3  57                               ld d,a
-0EF4  23                               inc hl
-0EF5  CD 05 0E                         call OSB_GET
-0EF8  4F                               ld c,a
-0EF9  23                               inc hl
-0EFA  CD 05 0E                         call OSB_GET
-0EFD  47                               ld b,a
-0EFE  23                               inc hl
-0EFF  C3 AE 0E                         jp PUT_FRAME
-0F02  CD C8 0D                         call GET_STATUS
-0F05  F5                               push af
-0F06  C5                               push bc
-0F07  EB                               ex de,hl
-0F08  CD E5 0D                         call PX_TO_PTRN_POS
-0F0B  E1                               pop hl
-0F0C  F5                               push af
-0F0D  CD E5 0D                         call PX_TO_PTRN_POS
-0F10  57                               ld d,a
-0F11  F1                               pop af
-0F12  5F                               ld e,a
-0F13  F1                               pop af
-0F14  C9                               ret
-0F15  DD 6E 04                         ld l,(ix+4)
-0F18  DD 66 05                         ld h,(ix+5)
-0F1B  CD E0 0E                         call OLD_RESTORE
-0F1E  CD 02 0F                         call OBJ_POS
-0F21  DD 6E 00                         ld l,(ix+0)
-0F24  DD 66 01                         ld h,(ix+1)
-0F27  01 05 00                         ld bc,5
-0F2A  09                               add hl,bc
-0F2B  87                               add a,a
-0F2C  4F                               ld c,a
-0F2D  06 00                            ld b,0
-0F2F  09                               add hl,bc
-0F30  7E                               ld a,(hl)
-0F31  23                               inc hl
-0F32  66                               ld h,(hl)
-0F33  6F                               ld l,a
-0F34  4E                               ld c,(hl)
-0F35  23                               inc hl
-0F36  46                               ld b,(hl)
-0F37  23                               inc hl
-0F38  E5                               push hl
-0F39  DD 6E 04                         ld l,(ix+4)
-0F3C  DD 66 05                         ld h,(ix+5)
-0F3F  CD C6 0E                         call OLD_SAVE
-0F42  E1                               pop hl
-0F43  C3 AE 0E                         jp PUT_FRAME
-0F46  E5                               push hl
-0F47  79                               ld a,c
-0F48  ED 44                            neg
-0F4A  32 BF 73                         ld (OSPR_B),a
-0F4D  CD C8 0D                         call GET_STATUS
-0F50  E1                               pop hl
-0F51  D5                               push de
-0F52  C5                               push bc
-0F53  4F                               ld c,a
-0F54  23                               inc hl
-0F55  46                               ld b,(hl)
-0F56  11 04 00                         ld de,4
-0F59  19                               add hl,de
-0F5A  7E                               ld a,(hl)
-0F5B  23                               inc hl
-0F5C  66                               ld h,(hl)
-0F5D  6F                               ld l,a
-0F5E  79                               ld a,c
-0F5F  87                               add a,a
-0F60  5F                               ld e,a
-0F61  16 00                            ld d,0
-0F63  19                               add hl,de
-0F64  4E                               ld c,(hl)
-0F65  23                               inc hl
-0F66  7E                               ld a,(hl)
-0F67  80                               add a,b
-0F68  47                               ld b,a
-0F69  E1                               pop hl
-0F6A  7C                               ld a,h
-0F6B  B7                               or a
-0F6C  28 0C                            jr z,PS_Y1
-0F6E  3C                               inc a
-0F6F  20 27                            jr nz,PS_HIDE
-0F71  3A BF 73                         ld a,(OSPR_B)
-0F74  3D                               dec a
-0F75  BD                               cp l
-0F76  30 20                            jr nc,PS_HIDE
-0F78  18 05                            jr PS_Y2
-0F7A  7D                       PS_Y1:  ld a,l
-0F7B  FE C0                            cp 0C0h
-0F7D  30 19                            jr nc,PS_HIDE
-0F7F  5D                       PS_Y2:  ld e,l
-0F80  E1                               pop hl
-0F81  7C                               ld a,h
-0F82  B7                               or a
-0F83  28 10                            jr z,PS_X2
-0F85  3C                               inc a
-0F86  20 11                            jr nz,PS_HIDE2
-0F88  3A BF 73                         ld a,(OSPR_B)
-0F8B  3D                               dec a
-0F8C  BD                               cp l
-0F8D  30 0A                            jr nc,PS_HIDE2
-0F8F  7D                               ld a,l
-0F90  C6 20                            add a,32
-0F92  6F                               ld l,a
-0F93  CB F9                            set 7,c
-0F95  55                       PS_X2:  ld d,l
-0F96  18 07                            jr PS_WRITE
-0F98  E1                               pop hl
-0F99  1E C0                            ld e,0C0h
-0F9B  16 00                            ld d,0
-0F9D  0E 80                            ld c,80h
-0F9F  78                               ld a,b
-0FA0  41                               ld b,c
-0FA1  4F                               ld c,a
-0FA2  C5                               push bc
-0FA3  D5                               push de
-0FA4  21 00 00                         ld hl,0
-0FA7  39                               add hl,sp
-0FA8  DD 5E 04                         ld e,(ix+4)
-0FAB  16 00                            ld d,0
-0FAD  FD 21 01 00                      ld iy,1
-0FB1  AF                               xor a
-0FB2  CD AE 05                         call PUT_VRAM_NOW
-0FB5  D1                               pop de
-0FB6  C1                               pop bc
-0FB7  C9                               ret
-0FB8  C5                               push bc
-0FB9  CD C8 0D                         call GET_STATUS
-0FBC  C5                               push bc
-0FBD  D5                               push de
-0FBE  DD 6E 00                         ld l,(ix+0)
-0FC1  DD 66 01                         ld h,(ix+1)
-0FC4  4F                               ld c,a
-0FC5  7E                               ld a,(hl)
-0FC6  0F                               rrca
-0FC7  0F                               rrca
-0FC8  0F                               rrca
-0FC9  0F                               rrca
-0FCA  E6 0F                            and 0Fh
-0FCC  28 57                            jr z,PC_NONE0
-0FCE  47                               ld b,a
-0FCF  23                               inc hl
-0FD0  C5                               push bc
-0FD1  06 00                            ld b,0
-0FD3  09                               add hl,bc
-0FD4  09                               add hl,bc
-0FD5  09                               add hl,bc
-0FD6  09                               add hl,bc
-0FD7  C1                               pop bc
-0FD8  5E                               ld e,(hl)
-0FD9  23                               inc hl
-0FDA  56                               ld d,(hl)
-0FDB  23                               inc hl
-0FDC  7E                               ld a,(hl)
-0FDD  23                               inc hl
-0FDE  66                               ld h,(hl)
-0FDF  6F                               ld l,a
-0FE0  C5                               push bc
-0FE1  C1                       PC_F2:  pop bc
-0FE2  DD E5                            push ix
-0FE4  FD E1                            pop iy
-0FE6  C5                       PC1:    push bc
-0FE7  D5                               push de
-0FE8  E5                               push hl
-0FE9  FD E5                            push iy
-0FEB  FD 4E 04                         ld c,(iy+4)
-0FEE  FD 46 05                         ld b,(iy+5)
-0FF1  C5                               push bc
-0FF2  DD E1                            pop ix
-0FF4  DD 4E 02                         ld c,(ix+2)
-0FF7  DD 46 03                         ld b,(ix+3)
-0FFA  1A                               ld a,(de)
-0FFB  02                               ld (bc),a
-0FFC  7E                               ld a,(hl)
-0FFD  23                               inc hl
-0FFE  E5                               push hl
-0FFF  21 0A 00                         ld hl,10
-1002  CD 29 10                         call PC_ADD
-1005  E1                               pop hl
-1006  7E                               ld a,(hl)
-1007  E5                               push hl
-1008  21 0C 00                         ld hl,12
-100B  CD 29 10                         call PC_ADD
-100E  21 0F 00                         ld hl,15
-1011  39                               add hl,sp
-1012  46                               ld b,(hl)
-1013  E1                               pop hl
-1014  CD A9 0D                         call PUTOBJ_NOW
-1017  FD E1                            pop iy
-1019  FD 23                            inc iy
-101B  FD 23                            inc iy
-101D  E1                               pop hl
-101E  23                               inc hl
-101F  23                               inc hl
-1020  D1                               pop de
-1021  13                               inc de
-1022  C1                               pop bc
-1023  10 C1                            djnz PC1
-1025  D1                               pop de
-1026  D1                               pop de
-1027  C1                               pop bc
-1028  C9                               ret
-1029  23                               inc hl
-102A  23                               inc hl
-102B  39                               add hl,sp
-102C  5E                               ld e,(hl)
-102D  23                               inc hl
-102E  56                               ld d,(hl)
-102F  6F                               ld l,a
-1030  26 00                            ld h,0
-1032  19                               add hl,de
-1033  03                               inc bc
-1034  7D                               ld a,l
-1035  02                               ld (bc),a
-1036  03                               inc bc
-1037  7C                               ld a,h
-1038  02                               ld (bc),a
-1039  C9                               ret
-103A  C5                               push bc
-103B  DD 6E 04                         ld l,(ix+4)
-103E  DD 66 05                         ld h,(ix+5)
-1041  E5                               push hl
-1042  CD E0 0E                         call OLD_RESTORE
-1045  CD C8 0D                         call GET_STATUS
-1048  DD 6E 00                         ld l,(ix+0)
-104B  DD 66 01                         ld h,(ix+1)
-104E  DD 2A 06 80                      ld ix,(WORK_BUFFER)
-1052  DD 75 4C                         ld (ix+76),l
-1055  DD 74 4D                         ld (ix+77),h
-1058  DD 77 50                         ld (ix+80),a
-105B  7B                               ld a,e
-105C  E6 07                            and 07h
-105E  DD 77 4A                         ld (ix+74),a
-1061  79                               ld a,c
-1062  E6 07                            and 07h
-1064  DD 77 4B                         ld (ix+75),a
-1067  C5                               push bc
-1068  EB                               ex de,hl
-1069  CD E5 0D                         call PX_TO_PTRN_POS
-106C  DD 77 48                         ld (ix+72),a
-106F  E1                               pop hl
-1070  CD E5 0D                         call PX_TO_PTRN_POS
-1073  DD 77 49                         ld (ix+73),a
-1076  E1                               pop hl
-1077  C1                               pop bc
-1078  DD 70 54                         ld (ix+84),b
-107B  DD 56 49                         ld d,(ix+73)
-107E  DD 5E 48                         ld e,(ix+72)
-1081  01 03 03                         ld bc,0303h
-1084  CD C6 0E                         call OLD_SAVE
-1087  CD D1 10                         call MOB_GATHER
-108A  CD 18 11                         call MOB_DRAW
-108D  C3 85 11                         jp MOB_PUT
-1090  78                               ld a,b
-1091  0E 00                            ld c,0
-1093  FE 03                    CPS1:   cp 3
-1095  38 05                            jr c,CPS2
-1097  D6 03                            sub 3
-1099  0C                               inc c
-109A  18 F7                            jr CPS1
-109C  83                       CPS2:   add a,e
-109D  5F                               ld e,a
-109E  79                               ld a,c
-109F  82                               add a,d
-10A0  57                               ld d,a
-10A1  7B                               ld a,e
-10A2  FE 20                            cp 32
-10A4  3F                               ccf
-10A5  D8                               ret c
-10A6  7A                               ld a,d
-10A7  FE 18                            cp 24
-10A9  3F                               ccf
-10AA  C9                               ret
-10AB  6F                               ld l,a
-10AC  26 00                            ld h,0
-10AE  29                               add hl,hl
-10AF  29                               add hl,hl
-10B0  29                               add hl,hl
-10B1  CD DC 04                         call IS_MODE2
-10B4  C8                               ret z
-10B5  7A                               ld a,d
-10B6  E6 18                            and 18h
-10B8  84                               add a,h
-10B9  67                               ld h,a
-10BA  C9                               ret
-10BB  CD AB 10                         call GEN_OFS
-10BE  D5                               push de
-10BF  ED 5B F8 73                      ld de,(PATTERNGENTBL)
-10C3  19                               add hl,de
-10C4  D1                               pop de
-10C5  C9                               ret
-10C6  CD AB 10                         call GEN_OFS
-10C9  D5                               push de
-10CA  ED 5B FA 73                      ld de,(COLORTABLE)
-10CE  19                               add hl,de
-10CF  D1                               pop de
-10D0  C9                               ret
-10D1  DD E5                            push ix
-10D3  E1                               pop hl
-10D4  06 00                            ld b,0
-10D6  C5                       MG1:    push bc
-10D7  E5                               push hl
-10D8  DD 56 49                         ld d,(ix+73)
-10DB  DD 5E 48                         ld e,(ix+72)
-10DE  CD 90 10                         call CELL_POS
-10E1  38 1F                            jr c,MG_OFF
-10E3  DD 7E 54                         ld a,(ix+84)
-10E6  FE 02                            cp 2
-10E8  28 18                            jr z,MG_OFF
-10EA  FE 04                            cp 4
-10EC  28 14                            jr z,MG_OFF
-10EE  CD 36 0E                         call NAME_ADDR
-10F1  CD 1B 0E                         call VPEEK
-10F4  CD BB 10                         call PAT_ADDR
-10F7  EB                               ex de,hl
-10F8  E1                               pop hl
-10F9  E5                               push hl
-10FA  01 08 00                         ld bc,8
-10FD  CD 9B 04                         call READ_VRAM_IMPL
-1100  18 09                            jr MG2
-1102  E1                       MG_OFF: pop hl
-1103  E5                               push hl
-1104  06 08                            ld b,8
-1106  36 00                    MGZ:    ld (hl),0
-1108  23                               inc hl
-1109  10 FB                            djnz MGZ
-110B  E1                       MG2:    pop hl
-110C  01 08 00                         ld bc,8
-110F  09                               add hl,bc
-1110  C1                               pop bc
-1111  04                               inc b
-1112  78                               ld a,b
-1113  FE 09                            cp 9
-1115  38 BF                            jr c,MG1
-1117  C9                               ret
-1118  DD 6E 4C                         ld l,(ix+76)
-111B  DD 66 4D                         ld h,(ix+77)
-111E  23                               inc hl
-111F  23                               inc hl
-1120  23                               inc hl
-1121  7E                               ld a,(hl)
-1122  23                               inc hl
-1123  66                               ld h,(hl)
-1124  6F                               ld l,a
-1125  DD 7E 50                         ld a,(ix+80)
-1128  87                               add a,a
-1129  5F                               ld e,a
-112A  16 00                            ld d,0
-112C  19                               add hl,de
-112D  7E                               ld a,(hl)
-112E  23                               inc hl
-112F  66                               ld h,(hl)
-1130  6F                               ld l,a
-1131  0E 00                            ld c,0
-1133  C5                       MD1:    push bc
-1134  E5                               push hl
-1135  DD 7E 4B                         ld a,(ix+75)
-1138  81                               add a,c
-1139  47                               ld b,a
-113A  E6 07                            and 07h
-113C  4F                               ld c,a
-113D  78                               ld a,b
-113E  E6 18                            and 18h
-1140  47                               ld b,a
-1141  87                               add a,a
-1142  80                               add a,b
-1143  81                               add a,c
-1144  DD 77 51                         ld (ix+81),a
-1147  7E                               ld a,(hl)
-1148  11 10 00                         ld de,16
-114B  19                               add hl,de
-114C  5E                               ld e,(hl)
-114D  57                               ld d,a
-114E  2E 00                            ld l,0
-1150  DD 7E 4A                         ld a,(ix+74)
-1153  B7                               or a
-1154  28 09                            jr z,MD3
-1156  47                               ld b,a
-1157  CB 3A                    MD2:    srl d
-1159  CB 1B                            rr e
-115B  CB 1D                            rr l
-115D  10 F8                            djnz MD2
-115F  DD 75 52                 MD3:    ld (ix+82),l
-1162  DD E5                            push ix
-1164  E1                               pop hl
-1165  DD 4E 51                         ld c,(ix+81)
-1168  06 00                            ld b,0
-116A  09                               add hl,bc
-116B  7E                               ld a,(hl)
-116C  B2                               or d
-116D  77                               ld (hl),a
-116E  01 08 00                         ld bc,8
-1171  09                               add hl,bc
-1172  7E                               ld a,(hl)
-1173  B3                               or e
-1174  77                               ld (hl),a
-1175  09                               add hl,bc
-1176  7E                               ld a,(hl)
-1177  DD B6 52                         or (ix+82)
-117A  77                               ld (hl),a
-117B  E1                               pop hl
-117C  23                               inc hl
-117D  C1                               pop bc
-117E  0C                               inc c
-117F  79                               ld a,c
-1180  FE 10                            cp 16
-1182  38 AF                            jr c,MD1
-1184  C9                               ret
-1185  DD E5                            push ix
-1187  E1                               pop hl
-1188  06 00                            ld b,0
-118A  C5                       MP1:    push bc
-118B  E5                               push hl
-118C  DD 56 49                         ld d,(ix+73)
-118F  DD 5E 48                         ld e,(ix+72)
-1192  CD 90 10                         call CELL_POS
-1195  38 43                            jr c,MP2
-1197  DD 72 53                         ld (ix+83),d
-119A  DD 6E 4C                         ld l,(ix+76)
-119D  DD 66 4D                         ld h,(ix+77)
-11A0  23                               inc hl
-11A1  7E                               ld a,(hl)
-11A2  80                               add a,b
-11A3  DD 77 51                         ld (ix+81),a
-11A6  23                               inc hl
-11A7  7E                               ld a,(hl)
-11A8  DD 77 52                         ld (ix+82),a
-11AB  CD 36 0E                         call NAME_ADDR
-11AE  DD 4E 51                         ld c,(ix+81)
-11B1  CD 28 0E                         call VPOKE
-11B4  DD 7E 51                         ld a,(ix+81)
-11B7  CD BB 10                         call PAT_ADDR
-11BA  EB                               ex de,hl
-11BB  E1                               pop hl
-11BC  E5                               push hl
-11BD  01 08 00                         ld bc,8
-11C0  CD 8B 04                         call WRITE_VRAM_IMPL
-11C3  CD DC 04                         call IS_MODE2
-11C6  28 12                            jr z,MP2
-11C8  DD 56 53                         ld d,(ix+83)
-11CB  DD 7E 51                         ld a,(ix+81)
-11CE  CD C6 10                         call COL_ADDR
-11D1  11 08 00                         ld de,8
-11D4  DD 7E 52                         ld a,(ix+82)
-11D7  CD AB 04                         call FILL_VRAM_IMPL
-11DA  E1                       MP2:    pop hl
-11DB  01 08 00                         ld bc,8
-11DE  09                               add hl,bc
-11DF  C1                               pop bc
-11E0  04                               inc b
-11E1  78                               ld a,b
-11E2  FE 09                            cp 9
-11E4  38 A4                            jr c,MP1
-11E6  C9                               ret
-11E7  E5                               push hl
-11E8  21 22 13                         ld hl,XF_HORZ
-11EB  E5                               push hl
-11EC  21 09 13                         ld hl,XF_COPY
-11EF  18 12                            jr GEN_XFORM
-11F1  E5                               push hl
-11F2  21 12 13                         ld hl,XF_VERT
-11F5  E5                               push hl
-11F6  21 12 13                         ld hl,XF_VERT
-11F9  18 08                            jr GEN_XFORM
-11FB  E5                               push hl
-11FC  21 3B 13                         ld hl,XF_ROT
-11FF  E5                               push hl
-1200  21 09 13                         ld hl,XF_COPY
+0E2B  00                               nop
+0E2C  00                               nop
+0E2D  DB BE                            in a,(VDP_DATA)
+0E2F  C9                               ret
+0E30  7D                               ld a,l
+0E31  D3 BF                            out (VDP_CTRL),a
+0E33  7C                               ld a,h
+0E34  E6 3F                            and 3Fh
+0E36  F6 40                            or 40h
+0E38  D3 BF                            out (VDP_CTRL),a
+0E3A  79                               ld a,c
+0E3B  D3 BE                            out (VDP_DATA),a
+0E3D  C9                               ret
+0E3E  6A                               ld l,d
+0E3F  26 00                            ld h,0
+0E41  29                               add hl,hl
+0E42  29                               add hl,hl
+0E43  29                               add hl,hl
+0E44  29                               add hl,hl
+0E45  29                               add hl,hl
+0E46  7D                               ld a,l
+0E47  83                               add a,e
+0E48  6F                               ld l,a
+0E49  D5                               push de
+0E4A  ED 5B F6 73                      ld de,(PATTERNNAMETBL)
+0E4E  19                               add hl,de
+0E4F  D1                               pop de
+0E50  C9                               ret
+0E51  F5                               push af
+0E52  D5                               push de
+0E53  C5                               push bc
+0E54  FD E5                            push iy
+0E56  FD 21 02 00                      ld iy,2
+0E5A  FD 39                            add iy,sp
+0E5C  FD 72 04                         ld (iy+4),d
+0E5F  78                               ld a,b
+0E60  B7                               or a
+0E61  28 4D                            jr z,FX_DONE
+0E63  FD 5E 02                 FX_ROW: ld e,(iy+2)
+0E66  FD 4E 00                         ld c,(iy+0)
+0E69  79                               ld a,c
+0E6A  B7                               or a
+0E6B  28 3E                            jr z,FX_NR
+0E6D  C5                               push bc
+0E6E  FD 56 04                         ld d,(iy+4)
+0E71  7B                               ld a,e
+0E72  FE 20                            cp 32
+0E74  30 25                            jr nc,FX_OFF
+0E76  7A                               ld a,d
+0E77  FE 18                            cp 24
+0E79  30 20                            jr nc,FX_OFF
+0E7B  E5                               push hl
+0E7C  CD 3E 0E                         call NAME_ADDR
+0E7F  FD 7E 05                         ld a,(iy+5)
+0E82  B7                               or a
+0E83  20 0B                            jr nz,FX_RD
+0E85  E3                               ex (sp),hl
+0E86  CD 0D 0E                         call OSB_GET
+0E89  E3                               ex (sp),hl
+0E8A  4F                               ld c,a
+0E8B  CD 30 0E                         call VPOKE
+0E8E  18 08                            jr FX_NX
+0E90  CD 23 0E                 FX_RD:  call VPEEK
+0E93  E1                               pop hl
+0E94  E5                               push hl
+0E95  CD 14 0E                         call OSB_PUT
+0E98  E1                       FX_NX:  pop hl
+0E99  18 0A                            jr FX_NEXT
+0E9B  FD 7E 05                 FX_OFF: ld a,(iy+5)
+0E9E  B7                               or a
+0E9F  28 04                            jr z,FX_NEXT
+0EA1  AF                               xor a
+0EA2  CD 14 0E                         call OSB_PUT
+0EA5  23                               inc hl
+0EA6  1C                               inc e
+0EA7  C1                               pop bc
+0EA8  0D                               dec c
+0EA9  20 C2                            jr nz,FX_CELL
+0EAB  FD 34 04                 FX_NR:  inc (iy+4)
+0EAE  10 B3                            djnz FX_ROW
+0EB0  FD E1                            pop iy
+0EB2  C1                               pop bc
+0EB3  D1                               pop de
+0EB4  F1                               pop af
+0EB5  C9                               ret
+0EB6  AF                               xor a
+0EB7  C3 51 0E                         jp FRAME_XFER
+0EBA  3E 01                            ld a,1
+0EBC  C3 51 0E                         jp FRAME_XFER
+0EBF  E5                               push hl
+0EC0  6A                               ld l,d
+0EC1  26 00                            ld h,0
+0EC3  29                               add hl,hl
+0EC4  29                               add hl,hl
+0EC5  29                               add hl,hl
+0EC6  29                               add hl,hl
+0EC7  29                               add hl,hl
+0EC8  16 00                            ld d,0
+0ECA  19                               add hl,de
+0ECB  EB                               ex de,hl
+0ECC  E1                               pop hl
+0ECD  C9                               ret
+0ECE  CB 7C                            bit 7,h
+0ED0  C0                               ret nz
+0ED1  7B                               ld a,e
+0ED2  CD 14 0E                         call OSB_PUT
+0ED5  23                               inc hl
+0ED6  7A                               ld a,d
+0ED7  CD 14 0E                         call OSB_PUT
+0EDA  23                               inc hl
+0EDB  79                               ld a,c
+0EDC  CD 14 0E                         call OSB_PUT
+0EDF  23                               inc hl
+0EE0  78                               ld a,b
+0EE1  CD 14 0E                         call OSB_PUT
+0EE4  23                               inc hl
+0EE5  C3 BA 0E                         jp GET_BKGRND
+0EE8  CB 7C                            bit 7,h
+0EEA  C0                               ret nz
+0EEB  CD 0D 0E                         call OSB_GET
+0EEE  FE 80                            cp 80h
+0EF0  C8                               ret z
+0EF1  5F                               ld e,a
+0EF2  3E 80                            ld a,80h
+0EF4  CD 14 0E                         call OSB_PUT
+0EF7  23                               inc hl
+0EF8  CD 0D 0E                         call OSB_GET
+0EFB  57                               ld d,a
+0EFC  23                               inc hl
+0EFD  CD 0D 0E                         call OSB_GET
+0F00  4F                               ld c,a
+0F01  23                               inc hl
+0F02  CD 0D 0E                         call OSB_GET
+0F05  47                               ld b,a
+0F06  23                               inc hl
+0F07  C3 B6 0E                         jp PUT_FRAME
+0F0A  CD D0 0D                         call GET_STATUS
+0F0D  F5                               push af
+0F0E  C5                               push bc
+0F0F  EB                               ex de,hl
+0F10  CD ED 0D                         call PX_TO_PTRN_POS
+0F13  E1                               pop hl
+0F14  F5                               push af
+0F15  CD ED 0D                         call PX_TO_PTRN_POS
+0F18  57                               ld d,a
+0F19  F1                               pop af
+0F1A  5F                               ld e,a
+0F1B  F1                               pop af
+0F1C  C9                               ret
+0F1D  DD 6E 04                         ld l,(ix+4)
+0F20  DD 66 05                         ld h,(ix+5)
+0F23  CD E8 0E                         call OLD_RESTORE
+0F26  CD 0A 0F                         call OBJ_POS
+0F29  DD 6E 00                         ld l,(ix+0)
+0F2C  DD 66 01                         ld h,(ix+1)
+0F2F  01 05 00                         ld bc,5
+0F32  09                               add hl,bc
+0F33  87                               add a,a
+0F34  4F                               ld c,a
+0F35  06 00                            ld b,0
+0F37  09                               add hl,bc
+0F38  7E                               ld a,(hl)
+0F39  23                               inc hl
+0F3A  66                               ld h,(hl)
+0F3B  6F                               ld l,a
+0F3C  4E                               ld c,(hl)
+0F3D  23                               inc hl
+0F3E  46                               ld b,(hl)
+0F3F  23                               inc hl
+0F40  E5                               push hl
+0F41  DD 6E 04                         ld l,(ix+4)
+0F44  DD 66 05                         ld h,(ix+5)
+0F47  CD CE 0E                         call OLD_SAVE
+0F4A  E1                               pop hl
+0F4B  C3 B6 0E                         jp PUT_FRAME
+0F4E  E5                               push hl
+0F4F  79                               ld a,c
+0F50  ED 44                            neg
+0F52  32 BF 73                         ld (OSPR_B),a
+0F55  CD D0 0D                         call GET_STATUS
+0F58  E1                               pop hl
+0F59  D5                               push de
+0F5A  C5                               push bc
+0F5B  4F                               ld c,a
+0F5C  23                               inc hl
+0F5D  46                               ld b,(hl)
+0F5E  11 04 00                         ld de,4
+0F61  19                               add hl,de
+0F62  7E                               ld a,(hl)
+0F63  23                               inc hl
+0F64  66                               ld h,(hl)
+0F65  6F                               ld l,a
+0F66  79                               ld a,c
+0F67  87                               add a,a
+0F68  5F                               ld e,a
+0F69  16 00                            ld d,0
+0F6B  19                               add hl,de
+0F6C  4E                               ld c,(hl)
+0F6D  23                               inc hl
+0F6E  7E                               ld a,(hl)
+0F6F  80                               add a,b
+0F70  47                               ld b,a
+0F71  E1                               pop hl
+0F72  7C                               ld a,h
+0F73  B7                               or a
+0F74  28 0C                            jr z,PS_Y1
+0F76  3C                               inc a
+0F77  20 27                            jr nz,PS_HIDE
+0F79  3A BF 73                         ld a,(OSPR_B)
+0F7C  3D                               dec a
+0F7D  BD                               cp l
+0F7E  30 20                            jr nc,PS_HIDE
+0F80  18 05                            jr PS_Y2
+0F82  7D                       PS_Y1:  ld a,l
+0F83  FE C0                            cp 0C0h
+0F85  30 19                            jr nc,PS_HIDE
+0F87  5D                       PS_Y2:  ld e,l
+0F88  E1                               pop hl
+0F89  7C                               ld a,h
+0F8A  B7                               or a
+0F8B  28 10                            jr z,PS_X2
+0F8D  3C                               inc a
+0F8E  20 11                            jr nz,PS_HIDE2
+0F90  3A BF 73                         ld a,(OSPR_B)
+0F93  3D                               dec a
+0F94  BD                               cp l
+0F95  30 0A                            jr nc,PS_HIDE2
+0F97  7D                               ld a,l
+0F98  C6 20                            add a,32
+0F9A  6F                               ld l,a
+0F9B  CB F9                            set 7,c
+0F9D  55                       PS_X2:  ld d,l
+0F9E  18 07                            jr PS_WRITE
+0FA0  E1                               pop hl
+0FA1  1E C0                            ld e,0C0h
+0FA3  16 00                            ld d,0
+0FA5  0E 80                            ld c,80h
+0FA7  78                               ld a,b
+0FA8  41                               ld b,c
+0FA9  4F                               ld c,a
+0FAA  C5                               push bc
+0FAB  D5                               push de
+0FAC  21 00 00                         ld hl,0
+0FAF  39                               add hl,sp
+0FB0  DD 5E 04                         ld e,(ix+4)
+0FB3  16 00                            ld d,0
+0FB5  FD 21 01 00                      ld iy,1
+0FB9  AF                               xor a
+0FBA  CD AE 05                         call PUT_VRAM_NOW
+0FBD  D1                               pop de
+0FBE  C1                               pop bc
+0FBF  C9                               ret
+0FC0  C5                               push bc
+0FC1  CD D0 0D                         call GET_STATUS
+0FC4  C5                               push bc
+0FC5  D5                               push de
+0FC6  DD 6E 00                         ld l,(ix+0)
+0FC9  DD 66 01                         ld h,(ix+1)
+0FCC  4F                               ld c,a
+0FCD  7E                               ld a,(hl)
+0FCE  0F                               rrca
+0FCF  0F                               rrca
+0FD0  0F                               rrca
+0FD1  0F                               rrca
+0FD2  E6 0F                            and 0Fh
+0FD4  28 57                            jr z,PC_NONE0
+0FD6  47                               ld b,a
+0FD7  23                               inc hl
+0FD8  C5                               push bc
+0FD9  06 00                            ld b,0
+0FDB  09                               add hl,bc
+0FDC  09                               add hl,bc
+0FDD  09                               add hl,bc
+0FDE  09                               add hl,bc
+0FDF  C1                               pop bc
+0FE0  5E                               ld e,(hl)
+0FE1  23                               inc hl
+0FE2  56                               ld d,(hl)
+0FE3  23                               inc hl
+0FE4  7E                               ld a,(hl)
+0FE5  23                               inc hl
+0FE6  66                               ld h,(hl)
+0FE7  6F                               ld l,a
+0FE8  C5                               push bc
+0FE9  C1                       PC_F2:  pop bc
+0FEA  DD E5                            push ix
+0FEC  FD E1                            pop iy
+0FEE  C5                       PC1:    push bc
+0FEF  D5                               push de
+0FF0  E5                               push hl
+0FF1  FD E5                            push iy
+0FF3  FD 4E 04                         ld c,(iy+4)
+0FF6  FD 46 05                         ld b,(iy+5)
+0FF9  C5                               push bc
+0FFA  DD E1                            pop ix
+0FFC  DD 4E 02                         ld c,(ix+2)
+0FFF  DD 46 03                         ld b,(ix+3)
+1002  1A                               ld a,(de)
+1003  02                               ld (bc),a
+1004  7E                               ld a,(hl)
+1005  23                               inc hl
+1006  E5                               push hl
+1007  21 0A 00                         ld hl,10
+100A  CD 31 10                         call PC_ADD
+100D  E1                               pop hl
+100E  7E                               ld a,(hl)
+100F  E5                               push hl
+1010  21 0C 00                         ld hl,12
+1013  CD 31 10                         call PC_ADD
+1016  21 0F 00                         ld hl,15
+1019  39                               add hl,sp
+101A  46                               ld b,(hl)
+101B  E1                               pop hl
+101C  CD B1 0D                         call PUTOBJ_NOW
+101F  FD E1                            pop iy
+1021  FD 23                            inc iy
+1023  FD 23                            inc iy
+1025  E1                               pop hl
+1026  23                               inc hl
+1027  23                               inc hl
+1028  D1                               pop de
+1029  13                               inc de
+102A  C1                               pop bc
+102B  10 C1                            djnz PC1
+102D  D1                               pop de
+102E  D1                               pop de
+102F  C1                               pop bc
+1030  C9                               ret
+1031  23                               inc hl
+1032  23                               inc hl
+1033  39                               add hl,sp
+1034  5E                               ld e,(hl)
+1035  23                               inc hl
+1036  56                               ld d,(hl)
+1037  6F                               ld l,a
+1038  26 00                            ld h,0
+103A  19                               add hl,de
+103B  03                               inc bc
+103C  7D                               ld a,l
+103D  02                               ld (bc),a
+103E  03                               inc bc
+103F  7C                               ld a,h
+1040  02                               ld (bc),a
+1041  C9                               ret
+1042  C5                               push bc
+1043  DD 6E 04                         ld l,(ix+4)
+1046  DD 66 05                         ld h,(ix+5)
+1049  E5                               push hl
+104A  CD E8 0E                         call OLD_RESTORE
+104D  CD D0 0D                         call GET_STATUS
+1050  DD 6E 00                         ld l,(ix+0)
+1053  DD 66 01                         ld h,(ix+1)
+1056  DD 2A 06 80                      ld ix,(WORK_BUFFER)
+105A  DD 75 4C                         ld (ix+76),l
+105D  DD 74 4D                         ld (ix+77),h
+1060  DD 77 50                         ld (ix+80),a
+1063  7B                               ld a,e
+1064  E6 07                            and 07h
+1066  DD 77 4A                         ld (ix+74),a
+1069  79                               ld a,c
+106A  E6 07                            and 07h
+106C  DD 77 4B                         ld (ix+75),a
+106F  C5                               push bc
+1070  EB                               ex de,hl
+1071  CD ED 0D                         call PX_TO_PTRN_POS
+1074  DD 77 48                         ld (ix+72),a
+1077  E1                               pop hl
+1078  CD ED 0D                         call PX_TO_PTRN_POS
+107B  DD 77 49                         ld (ix+73),a
+107E  E1                               pop hl
+107F  C1                               pop bc
+1080  DD 70 54                         ld (ix+84),b
+1083  DD 56 49                         ld d,(ix+73)
+1086  DD 5E 48                         ld e,(ix+72)
+1089  01 03 03                         ld bc,0303h
+108C  CD CE 0E                         call OLD_SAVE
+108F  CD D9 10                         call MOB_GATHER
+1092  CD 20 11                         call MOB_DRAW
+1095  C3 8D 11                         jp MOB_PUT
+1098  78                               ld a,b
+1099  0E 00                            ld c,0
+109B  FE 03                    CPS1:   cp 3
+109D  38 05                            jr c,CPS2
+109F  D6 03                            sub 3
+10A1  0C                               inc c
+10A2  18 F7                            jr CPS1
+10A4  83                       CPS2:   add a,e
+10A5  5F                               ld e,a
+10A6  79                               ld a,c
+10A7  82                               add a,d
+10A8  57                               ld d,a
+10A9  7B                               ld a,e
+10AA  FE 20                            cp 32
+10AC  3F                               ccf
+10AD  D8                               ret c
+10AE  7A                               ld a,d
+10AF  FE 18                            cp 24
+10B1  3F                               ccf
+10B2  C9                               ret
+10B3  6F                               ld l,a
+10B4  26 00                            ld h,0
+10B6  29                               add hl,hl
+10B7  29                               add hl,hl
+10B8  29                               add hl,hl
+10B9  CD DC 04                         call IS_MODE2
+10BC  C8                               ret z
+10BD  7A                               ld a,d
+10BE  E6 18                            and 18h
+10C0  84                               add a,h
+10C1  67                               ld h,a
+10C2  C9                               ret
+10C3  CD B3 10                         call GEN_OFS
+10C6  D5                               push de
+10C7  ED 5B F8 73                      ld de,(PATTERNGENTBL)
+10CB  19                               add hl,de
+10CC  D1                               pop de
+10CD  C9                               ret
+10CE  CD B3 10                         call GEN_OFS
+10D1  D5                               push de
+10D2  ED 5B FA 73                      ld de,(COLORTABLE)
+10D6  19                               add hl,de
+10D7  D1                               pop de
+10D8  C9                               ret
+10D9  DD E5                            push ix
+10DB  E1                               pop hl
+10DC  06 00                            ld b,0
+10DE  C5                       MG1:    push bc
+10DF  E5                               push hl
+10E0  DD 56 49                         ld d,(ix+73)
+10E3  DD 5E 48                         ld e,(ix+72)
+10E6  CD 98 10                         call CELL_POS
+10E9  38 1F                            jr c,MG_OFF
+10EB  DD 7E 54                         ld a,(ix+84)
+10EE  FE 02                            cp 2
+10F0  28 18                            jr z,MG_OFF
+10F2  FE 04                            cp 4
+10F4  28 14                            jr z,MG_OFF
+10F6  CD 3E 0E                         call NAME_ADDR
+10F9  CD 23 0E                         call VPEEK
+10FC  CD C3 10                         call PAT_ADDR
+10FF  EB                               ex de,hl
+1100  E1                               pop hl
+1101  E5                               push hl
+1102  01 08 00                         ld bc,8
+1105  CD 9B 04                         call READ_VRAM_IMPL
+1108  18 09                            jr MG2
+110A  E1                       MG_OFF: pop hl
+110B  E5                               push hl
+110C  06 08                            ld b,8
+110E  36 00                    MGZ:    ld (hl),0
+1110  23                               inc hl
+1111  10 FB                            djnz MGZ
+1113  E1                       MG2:    pop hl
+1114  01 08 00                         ld bc,8
+1117  09                               add hl,bc
+1118  C1                               pop bc
+1119  04                               inc b
+111A  78                               ld a,b
+111B  FE 09                            cp 9
+111D  38 BF                            jr c,MG1
+111F  C9                               ret
+1120  DD 6E 4C                         ld l,(ix+76)
+1123  DD 66 4D                         ld h,(ix+77)
+1126  23                               inc hl
+1127  23                               inc hl
+1128  23                               inc hl
+1129  7E                               ld a,(hl)
+112A  23                               inc hl
+112B  66                               ld h,(hl)
+112C  6F                               ld l,a
+112D  DD 7E 50                         ld a,(ix+80)
+1130  87                               add a,a
+1131  5F                               ld e,a
+1132  16 00                            ld d,0
+1134  19                               add hl,de
+1135  7E                               ld a,(hl)
+1136  23                               inc hl
+1137  66                               ld h,(hl)
+1138  6F                               ld l,a
+1139  0E 00                            ld c,0
+113B  C5                       MD1:    push bc
+113C  E5                               push hl
+113D  DD 7E 4B                         ld a,(ix+75)
+1140  81                               add a,c
+1141  47                               ld b,a
+1142  E6 07                            and 07h
+1144  4F                               ld c,a
+1145  78                               ld a,b
+1146  E6 18                            and 18h
+1148  47                               ld b,a
+1149  87                               add a,a
+114A  80                               add a,b
+114B  81                               add a,c
+114C  DD 77 51                         ld (ix+81),a
+114F  7E                               ld a,(hl)
+1150  11 10 00                         ld de,16
+1153  19                               add hl,de
+1154  5E                               ld e,(hl)
+1155  57                               ld d,a
+1156  2E 00                            ld l,0
+1158  DD 7E 4A                         ld a,(ix+74)
+115B  B7                               or a
+115C  28 09                            jr z,MD3
+115E  47                               ld b,a
+115F  CB 3A                    MD2:    srl d
+1161  CB 1B                            rr e
+1163  CB 1D                            rr l
+1165  10 F8                            djnz MD2
+1167  DD 75 52                 MD3:    ld (ix+82),l
+116A  DD E5                            push ix
+116C  E1                               pop hl
+116D  DD 4E 51                         ld c,(ix+81)
+1170  06 00                            ld b,0
+1172  09                               add hl,bc
+1173  7E                               ld a,(hl)
+1174  B2                               or d
+1175  77                               ld (hl),a
+1176  01 08 00                         ld bc,8
+1179  09                               add hl,bc
+117A  7E                               ld a,(hl)
+117B  B3                               or e
+117C  77                               ld (hl),a
+117D  09                               add hl,bc
+117E  7E                               ld a,(hl)
+117F  DD B6 52                         or (ix+82)
+1182  77                               ld (hl),a
+1183  E1                               pop hl
+1184  23                               inc hl
+1185  C1                               pop bc
+1186  0C                               inc c
+1187  79                               ld a,c
+1188  FE 10                            cp 16
+118A  38 AF                            jr c,MD1
+118C  C9                               ret
+118D  DD E5                            push ix
+118F  E1                               pop hl
+1190  06 00                            ld b,0
+1192  C5                       MP1:    push bc
+1193  E5                               push hl
+1194  DD 56 49                         ld d,(ix+73)
+1197  DD 5E 48                         ld e,(ix+72)
+119A  CD 98 10                         call CELL_POS
+119D  38 43                            jr c,MP2
+119F  DD 72 53                         ld (ix+83),d
+11A2  DD 6E 4C                         ld l,(ix+76)
+11A5  DD 66 4D                         ld h,(ix+77)
+11A8  23                               inc hl
+11A9  7E                               ld a,(hl)
+11AA  80                               add a,b
+11AB  DD 77 51                         ld (ix+81),a
+11AE  23                               inc hl
+11AF  7E                               ld a,(hl)
+11B0  DD 77 52                         ld (ix+82),a
+11B3  CD 3E 0E                         call NAME_ADDR
+11B6  DD 4E 51                         ld c,(ix+81)
+11B9  CD 30 0E                         call VPOKE
+11BC  DD 7E 51                         ld a,(ix+81)
+11BF  CD C3 10                         call PAT_ADDR
+11C2  EB                               ex de,hl
+11C3  E1                               pop hl
+11C4  E5                               push hl
+11C5  01 08 00                         ld bc,8
+11C8  CD 8B 04                         call WRITE_VRAM_IMPL
+11CB  CD DC 04                         call IS_MODE2
+11CE  28 12                            jr z,MP2
+11D0  DD 56 53                         ld d,(ix+83)
+11D3  DD 7E 51                         ld a,(ix+81)
+11D6  CD CE 10                         call COL_ADDR
+11D9  11 08 00                         ld de,8
+11DC  DD 7E 52                         ld a,(ix+82)
+11DF  CD AB 04                         call FILL_VRAM_IMPL
+11E2  E1                       MP2:    pop hl
+11E3  01 08 00                         ld bc,8
+11E6  09                               add hl,bc
+11E7  C1                               pop bc
+11E8  04                               inc b
+11E9  78                               ld a,b
+11EA  FE 09                            cp 9
+11EC  38 A4                            jr c,MP1
+11EE  C9                               ret
+11EF  E5                               push hl
+11F0  21 2A 13                         ld hl,XF_HORZ
+11F3  E5                               push hl
+11F4  21 11 13                         ld hl,XF_COPY
+11F7  18 12                            jr GEN_XFORM
+11F9  E5                               push hl
+11FA  21 1A 13                         ld hl,XF_VERT
+11FD  E5                               push hl
+11FE  21 1A 13                         ld hl,XF_VERT
+1201  18 08                            jr GEN_XFORM
 1203  E5                               push hl
-1204  C5                               push bc
-1205  D5                               push de
-1206  F5                               push af
-1207  DD 21 00 00                      ld ix,0
-120B  DD 39                            add ix,sp
-120D  DD 7E 04                 GX1:    ld a,(ix+4)
-1210  DD B6 05                         or (ix+5)
-1213  CA 69 12                         jp z,GX_END
-1216  CD 6F 12                         call GX_THIRDS
-1219  C5                       GX1T:   push bc
-121A  DD 7E 01                         ld a,(ix+1)
-121D  DD 6E 08                         ld l,(ix+8)
-1220  DD 66 09                         ld h,(ix+9)
-1223  0E 00                            ld c,0
-1225  CD A4 12                         call GX_ONE
-1228  CD 9A 12                         call GX_HAS_COLOR
-122B  28 0D                            jr z,GX1C
-122D  3E 04                            ld a,4
-122F  DD 6E 06                         ld l,(ix+6)
-1232  DD 66 07                         ld h,(ix+7)
-1235  0E 00                            ld c,0
-1237  CD A4 12                         call GX_ONE
-123A  C1                       GX1C:   pop bc
-123B  CD 78 12                         call GX_NEXT_THIRD
-123E  20 D9                            jr nz,GX1T
-1240  DD 6E 02                 GX2:    ld l,(ix+2)
-1243  DD 66 03                         ld h,(ix+3)
-1246  23                               inc hl
-1247  DD 75 02                         ld (ix+2),l
-124A  DD 74 03                         ld (ix+3),h
-124D  DD 6E 0A                         ld l,(ix+10)
-1250  DD 66 0B                         ld h,(ix+11)
-1253  23                               inc hl
-1254  DD 75 0A                         ld (ix+10),l
-1257  DD 74 0B                         ld (ix+11),h
-125A  DD 6E 04                         ld l,(ix+4)
-125D  DD 66 05                         ld h,(ix+5)
-1260  2B                               dec hl
-1261  DD 75 04                         ld (ix+4),l
-1264  DD 74 05                         ld (ix+5),h
-1267  18 A4                            jr GX1
-1269  21 0C 00                 GX_END: ld hl,12
-126C  39                               add hl,sp
-126D  F9                               ld sp,hl
-126E  C9                               ret
-126F  CD 9A 12                         call GX_HAS_COLOR
-1272  06 01                            ld b,1
-1274  C8                               ret z
-1275  06 03                            ld b,3
-1277  C9                               ret
-1278  05                               dec b
-1279  28 09                            jr z,GXN_DONE
-127B  DD 34 03                         inc (ix+3)
-127E  DD 34 0B                         inc (ix+11)
-1281  F6 01                            or 1
-1283  C9                               ret
-1284  C5                               push bc
-1285  CD 6F 12                         call GX_THIRDS
-1288  05                               dec b
-1289  DD 7E 03                         ld a,(ix+3)
-128C  90                               sub b
-128D  DD 77 03                         ld (ix+3),a
-1290  DD 7E 0B                         ld a,(ix+11)
-1293  90                               sub b
-1294  DD 77 0B                         ld (ix+11),a
-1297  C1                               pop bc
-1298  AF                               xor a
-1299  C9                               ret
-129A  DD 7E 01                         ld a,(ix+1)
-129D  FE 03                            cp 3
-129F  CA DC 04                         jp z,IS_MODE2
-12A2  AF                               xor a
-12A3  C9                               ret
-12A4  C5                       GX_ONE: push bc
-12A5  E5                               push hl
-12A6  F5                               push af
-12A7  DD 5E 02                         ld e,(ix+2)
-12AA  DD 56 03                         ld d,(ix+3)
-12AD  CD E0 12                         call ITEM_ADDR
-12B0  2A 06 80                         ld hl,(WORK_BUFFER)
-12B3  01 08 00                         ld bc,8
-12B6  CD 9B 04                         call READ_VRAM_IMPL
-12B9  F1                               pop af
-12BA  E1                               pop hl
-12BB  C1                               pop bc
-12BC  F5                               push af
-12BD  C5                               push bc
-12BE  CD DF 12                         call GX_CALL
-12C1  C1                               pop bc
-12C2  F1                               pop af
-12C3  DD 5E 0A                         ld e,(ix+10)
-12C6  DD 56 0B                         ld d,(ix+11)
-12C9  6F                               ld l,a
-12CA  7B                               ld a,e
-12CB  81                               add a,c
-12CC  5F                               ld e,a
-12CD  7A                               ld a,d
-12CE  CE 00                            adc a,0
-12D0  57                               ld d,a
-12D1  7D                               ld a,l
-12D2  CD E0 12                         call ITEM_ADDR
-12D5  2A 06 80                         ld hl,(WORK_BUFFER)
-12D8  01 08 00                         ld bc,8
-12DB  09                               add hl,bc
-12DC  C3 8B 04                         jp WRITE_VRAM_IMPL
-12DF  E9                               jp (hl)
-12E0  E5                               push hl
-12E1  4F                               ld c,a
-12E2  CD 5A 05                         call ITEM_SHIFT
-12E5  EB                               ex de,hl
-12E6  78                               ld a,b
-12E7  B7                               or a
-12E8  28 03                            jr z,IA2
-12EA  29                       IA1:    add hl,hl
-12EB  10 FD                            djnz IA1
-12ED  79                       IA2:    ld a,c
-12EE  87                               add a,a
-12EF  5F                               ld e,a
-12F0  16 00                            ld d,0
-12F2  E5                               push hl
-12F3  21 F2 73                         ld hl,VRAM_ADDR_TABLE
-12F6  19                               add hl,de
-12F7  5E                               ld e,(hl)
-12F8  23                               inc hl
-12F9  56                               ld d,(hl)
-12FA  E1                               pop hl
-12FB  19                               add hl,de
-12FC  EB                               ex de,hl
-12FD  E1                               pop hl
-12FE  C9                               ret
-12FF  2A 06 80                         ld hl,(WORK_BUFFER)
-1302  11 08 00                         ld de,8
-1305  EB                               ex de,hl
-1306  19                               add hl,de
-1307  EB                               ex de,hl
-1308  C9                               ret
-1309  CD FF 12                         call WB_IN_OUT
-130C  01 08 00                         ld bc,8
-130F  ED B0                            ldir
-1311  C9                               ret
-1312  CD FF 12                         call WB_IN_OUT
-1315  01 07 00                         ld bc,7
-1318  09                               add hl,bc
-1319  06 08                            ld b,8
-131B  7E                       XV1:    ld a,(hl)
-131C  12                               ld (de),a
-131D  2B                               dec hl
-131E  13                               inc de
-131F  10 FA                            djnz XV1
-1321  C9                               ret
-1322  CD FF 12                         call WB_IN_OUT
-1325  06 08                            ld b,8
-1327  7E                       XH1:    ld a,(hl)
-1328  0E 08                            ld c,8
-132A  1F                       XH2:    rra
-132B  DD CB 00 16                      rl (ix+0)
-132F  0D                               dec c
-1330  20 F8                            jr nz,XH2
-1332  DD 7E 00                         ld a,(ix+0)
-1335  12                               ld (de),a
-1336  23                               inc hl
-1337  13                               inc de
-1338  10 ED                            djnz XH1
-133A  C9                               ret
-133B  CD FF 12                         call WB_IN_OUT
-133E  01 07 00                         ld bc,7
-1341  09                               add hl,bc
-1342  06 08                            ld b,8
-1344  7E                       XR1:    ld a,(hl)
-1345  E5                               push hl
-1346  D5                               push de
-1347  EB                               ex de,hl
-1348  0E 08                            ld c,8
-134A  87                       XR2:    add a,a
-134B  CB 16                            rl (hl)
-134D  23                               inc hl
-134E  0D                               dec c
-134F  20 F9                            jr nz,XR2
-1351  D1                               pop de
-1352  E1                               pop hl
-1353  2B                               dec hl
-1354  10 EE                            djnz XR1
-1356  C9                               ret
-1357  E5                               push hl
-1358  E5                               push hl
-1359  E5                               push hl
-135A  C5                               push bc
-135B  D5                               push de
-135C  F5                               push af
-135D  DD 21 00 00                      ld ix,0
-1361  DD 39                            add ix,sp
-1363  DD 7E 04                 EN1:    ld a,(ix+4)
-1366  DD B6 05                         or (ix+5)
-1369  CA 69 12                         jp z,GX_END
-136C  CD 6F 12                         call GX_THIRDS
-136F  C5                       ENT:    push bc
-1370  0E 00                            ld c,0
-1372  C5                       EN2:    push bc
-1373  79                               ld a,c
-1374  DD 77 06                         ld (ix+6),a
-1377  DD 7E 01                         ld a,(ix+1)
-137A  21 D6 13                         ld hl,EN_PAT
-137D  CD A4 12                         call GX_ONE
-1380  CD 9A 12                         call GX_HAS_COLOR
-1383  28 0A                            jr z,EN3
-1385  C1                               pop bc
-1386  C5                               push bc
-1387  3E 04                            ld a,4
-1389  21 F1 13                         ld hl,EN_COL
-138C  CD A4 12                         call GX_ONE
-138F  C1                       EN3:    pop bc
-1390  0C                               inc c
-1391  79                               ld a,c
-1392  FE 04                            cp 4
-1394  38 DC                            jr c,EN2
-1396  C1                               pop bc
-1397  CD 78 12                         call GX_NEXT_THIRD
-139A  20 D3                            jr nz,ENT
-139C  DD 6E 02                         ld l,(ix+2)
-139F  DD 66 03                         ld h,(ix+3)
-13A2  23                               inc hl
-13A3  DD 75 02                         ld (ix+2),l
-13A6  DD 74 03                         ld (ix+3),h
-13A9  DD 6E 0A                         ld l,(ix+10)
-13AC  DD 66 0B                         ld h,(ix+11)
-13AF  01 04 00                         ld bc,4
-13B2  09                               add hl,bc
-13B3  DD 75 0A                         ld (ix+10),l
-13B6  DD 74 0B                         ld (ix+11),h
-13B9  DD 6E 04                         ld l,(ix+4)
-13BC  DD 66 05                         ld h,(ix+5)
-13BF  2B                               dec hl
-13C0  DD 75 04                         ld (ix+4),l
-13C3  DD 74 05                         ld (ix+5),h
-13C6  18 9B                            jr EN1
-13C8  CD FF 12                         call WB_IN_OUT
-13CB  DD 7E 06                         ld a,(ix+6)
-13CE  E6 01                            and 1
-13D0  C8                               ret z
-13D1  01 04 00                         ld bc,4
-13D4  09                               add hl,bc
-13D5  C9                               ret
-13D6  CD C8 13                         call EN_SRC
-13D9  06 04                            ld b,4
-13DB  7E                       EP1:    ld a,(hl)
-13DC  DD CB 06 4E                      bit 1,(ix+6)
-13E0  20 04                            jr nz,EP2
-13E2  0F                               rrca
-13E3  0F                               rrca
-13E4  0F                               rrca
-13E5  0F                               rrca
-13E6  CD FF 13                 EP2:    call EXPAND_NIB
-13E9  12                               ld (de),a
-13EA  13                               inc de
-13EB  12                               ld (de),a
-13EC  13                               inc de
-13ED  23                               inc hl
-13EE  10 EB                            djnz EP1
-13F0  C9                               ret
-13F1  CD C8 13                         call EN_SRC
-13F4  06 04                            ld b,4
-13F6  7E                       EC1:    ld a,(hl)
-13F7  12                               ld (de),a
-13F8  13                               inc de
-13F9  12                               ld (de),a
-13FA  13                               inc de
-13FB  23                               inc hl
-13FC  10 F8                            djnz EC1
-13FE  C9                               ret
-13FF  C5                               push bc
-1400  07                               rlca
-1401  07                               rlca
-1402  07                               rlca
-1403  07                               rlca
-1404  4F                               ld c,a
-1405  06 04                            ld b,4
-1407  AF                               xor a
-1408  87                       EXN1:   add a,a
-1409  87                               add a,a
-140A  CB 21                            sla c
-140C  30 02                            jr nc,EXN2
-140E  F6 03                            or 3
-1410  10 F6                    EXN2:   djnz EXN1
-1412  C1                               pop bc
-1413  C9                               ret
-1414  C1                       P_GET:  pop bc
-1415  E1                               pop hl
-1416  DD E5                            push ix
-1418  FD E5                            push iy
-141A  C5                               push bc
-141B  D5                               push de
-141C  DD E1                            pop ix
-141E  CD 29 14                         call PARAM_COPY
-1421  C1                               pop bc
-1422  FD E1                            pop iy
+1204  21 43 13                         ld hl,XF_ROT
+1207  E5                               push hl
+1208  21 11 13                         ld hl,XF_COPY
+120B  E5                               push hl
+120C  C5                               push bc
+120D  D5                               push de
+120E  F5                               push af
+120F  DD 21 00 00                      ld ix,0
+1213  DD 39                            add ix,sp
+1215  DD 7E 04                 GX1:    ld a,(ix+4)
+1218  DD B6 05                         or (ix+5)
+121B  CA 71 12                         jp z,GX_END
+121E  CD 77 12                         call GX_THIRDS
+1221  C5                       GX1T:   push bc
+1222  DD 7E 01                         ld a,(ix+1)
+1225  DD 6E 08                         ld l,(ix+8)
+1228  DD 66 09                         ld h,(ix+9)
+122B  0E 00                            ld c,0
+122D  CD AC 12                         call GX_ONE
+1230  CD A2 12                         call GX_HAS_COLOR
+1233  28 0D                            jr z,GX1C
+1235  3E 04                            ld a,4
+1237  DD 6E 06                         ld l,(ix+6)
+123A  DD 66 07                         ld h,(ix+7)
+123D  0E 00                            ld c,0
+123F  CD AC 12                         call GX_ONE
+1242  C1                       GX1C:   pop bc
+1243  CD 80 12                         call GX_NEXT_THIRD
+1246  20 D9                            jr nz,GX1T
+1248  DD 6E 02                 GX2:    ld l,(ix+2)
+124B  DD 66 03                         ld h,(ix+3)
+124E  23                               inc hl
+124F  DD 75 02                         ld (ix+2),l
+1252  DD 74 03                         ld (ix+3),h
+1255  DD 6E 0A                         ld l,(ix+10)
+1258  DD 66 0B                         ld h,(ix+11)
+125B  23                               inc hl
+125C  DD 75 0A                         ld (ix+10),l
+125F  DD 74 0B                         ld (ix+11),h
+1262  DD 6E 04                         ld l,(ix+4)
+1265  DD 66 05                         ld h,(ix+5)
+1268  2B                               dec hl
+1269  DD 75 04                         ld (ix+4),l
+126C  DD 74 05                         ld (ix+5),h
+126F  18 A4                            jr GX1
+1271  21 0C 00                 GX_END: ld hl,12
+1274  39                               add hl,sp
+1275  F9                               ld sp,hl
+1276  C9                               ret
+1277  CD A2 12                         call GX_HAS_COLOR
+127A  06 01                            ld b,1
+127C  C8                               ret z
+127D  06 03                            ld b,3
+127F  C9                               ret
+1280  05                               dec b
+1281  28 09                            jr z,GXN_DONE
+1283  DD 34 03                         inc (ix+3)
+1286  DD 34 0B                         inc (ix+11)
+1289  F6 01                            or 1
+128B  C9                               ret
+128C  C5                               push bc
+128D  CD 77 12                         call GX_THIRDS
+1290  05                               dec b
+1291  DD 7E 03                         ld a,(ix+3)
+1294  90                               sub b
+1295  DD 77 03                         ld (ix+3),a
+1298  DD 7E 0B                         ld a,(ix+11)
+129B  90                               sub b
+129C  DD 77 0B                         ld (ix+11),a
+129F  C1                               pop bc
+12A0  AF                               xor a
+12A1  C9                               ret
+12A2  DD 7E 01                         ld a,(ix+1)
+12A5  FE 03                            cp 3
+12A7  CA DC 04                         jp z,IS_MODE2
+12AA  AF                               xor a
+12AB  C9                               ret
+12AC  C5                       GX_ONE: push bc
+12AD  E5                               push hl
+12AE  F5                               push af
+12AF  DD 5E 02                         ld e,(ix+2)
+12B2  DD 56 03                         ld d,(ix+3)
+12B5  CD E8 12                         call ITEM_ADDR
+12B8  2A 06 80                         ld hl,(WORK_BUFFER)
+12BB  01 08 00                         ld bc,8
+12BE  CD 9B 04                         call READ_VRAM_IMPL
+12C1  F1                               pop af
+12C2  E1                               pop hl
+12C3  C1                               pop bc
+12C4  F5                               push af
+12C5  C5                               push bc
+12C6  CD E7 12                         call GX_CALL
+12C9  C1                               pop bc
+12CA  F1                               pop af
+12CB  DD 5E 0A                         ld e,(ix+10)
+12CE  DD 56 0B                         ld d,(ix+11)
+12D1  6F                               ld l,a
+12D2  7B                               ld a,e
+12D3  81                               add a,c
+12D4  5F                               ld e,a
+12D5  7A                               ld a,d
+12D6  CE 00                            adc a,0
+12D8  57                               ld d,a
+12D9  7D                               ld a,l
+12DA  CD E8 12                         call ITEM_ADDR
+12DD  2A 06 80                         ld hl,(WORK_BUFFER)
+12E0  01 08 00                         ld bc,8
+12E3  09                               add hl,bc
+12E4  C3 8B 04                         jp WRITE_VRAM_IMPL
+12E7  E9                               jp (hl)
+12E8  E5                               push hl
+12E9  4F                               ld c,a
+12EA  CD 5A 05                         call ITEM_SHIFT
+12ED  EB                               ex de,hl
+12EE  78                               ld a,b
+12EF  B7                               or a
+12F0  28 03                            jr z,IA2
+12F2  29                       IA1:    add hl,hl
+12F3  10 FD                            djnz IA1
+12F5  79                       IA2:    ld a,c
+12F6  87                               add a,a
+12F7  5F                               ld e,a
+12F8  16 00                            ld d,0
+12FA  E5                               push hl
+12FB  21 F2 73                         ld hl,VRAM_ADDR_TABLE
+12FE  19                               add hl,de
+12FF  5E                               ld e,(hl)
+1300  23                               inc hl
+1301  56                               ld d,(hl)
+1302  E1                               pop hl
+1303  19                               add hl,de
+1304  EB                               ex de,hl
+1305  E1                               pop hl
+1306  C9                               ret
+1307  2A 06 80                         ld hl,(WORK_BUFFER)
+130A  11 08 00                         ld de,8
+130D  EB                               ex de,hl
+130E  19                               add hl,de
+130F  EB                               ex de,hl
+1310  C9                               ret
+1311  CD 07 13                         call WB_IN_OUT
+1314  01 08 00                         ld bc,8
+1317  ED B0                            ldir
+1319  C9                               ret
+131A  CD 07 13                         call WB_IN_OUT
+131D  01 07 00                         ld bc,7
+1320  09                               add hl,bc
+1321  06 08                            ld b,8
+1323  7E                       XV1:    ld a,(hl)
+1324  12                               ld (de),a
+1325  2B                               dec hl
+1326  13                               inc de
+1327  10 FA                            djnz XV1
+1329  C9                               ret
+132A  CD 07 13                         call WB_IN_OUT
+132D  06 08                            ld b,8
+132F  7E                       XH1:    ld a,(hl)
+1330  0E 08                            ld c,8
+1332  1F                       XH2:    rra
+1333  DD CB 00 16                      rl (ix+0)
+1337  0D                               dec c
+1338  20 F8                            jr nz,XH2
+133A  DD 7E 00                         ld a,(ix+0)
+133D  12                               ld (de),a
+133E  23                               inc hl
+133F  13                               inc de
+1340  10 ED                            djnz XH1
+1342  C9                               ret
+1343  CD 07 13                         call WB_IN_OUT
+1346  01 07 00                         ld bc,7
+1349  09                               add hl,bc
+134A  06 08                            ld b,8
+134C  7E                       XR1:    ld a,(hl)
+134D  E5                               push hl
+134E  D5                               push de
+134F  EB                               ex de,hl
+1350  0E 08                            ld c,8
+1352  87                       XR2:    add a,a
+1353  CB 16                            rl (hl)
+1355  23                               inc hl
+1356  0D                               dec c
+1357  20 F9                            jr nz,XR2
+1359  D1                               pop de
+135A  E1                               pop hl
+135B  2B                               dec hl
+135C  10 EE                            djnz XR1
+135E  C9                               ret
+135F  E5                               push hl
+1360  E5                               push hl
+1361  E5                               push hl
+1362  C5                               push bc
+1363  D5                               push de
+1364  F5                               push af
+1365  DD 21 00 00                      ld ix,0
+1369  DD 39                            add ix,sp
+136B  DD 7E 04                 EN1:    ld a,(ix+4)
+136E  DD B6 05                         or (ix+5)
+1371  CA 71 12                         jp z,GX_END
+1374  CD 77 12                         call GX_THIRDS
+1377  C5                       ENT:    push bc
+1378  0E 00                            ld c,0
+137A  C5                       EN2:    push bc
+137B  79                               ld a,c
+137C  DD 77 06                         ld (ix+6),a
+137F  DD 7E 01                         ld a,(ix+1)
+1382  21 DE 13                         ld hl,EN_PAT
+1385  CD AC 12                         call GX_ONE
+1388  CD A2 12                         call GX_HAS_COLOR
+138B  28 0A                            jr z,EN3
+138D  C1                               pop bc
+138E  C5                               push bc
+138F  3E 04                            ld a,4
+1391  21 F9 13                         ld hl,EN_COL
+1394  CD AC 12                         call GX_ONE
+1397  C1                       EN3:    pop bc
+1398  0C                               inc c
+1399  79                               ld a,c
+139A  FE 04                            cp 4
+139C  38 DC                            jr c,EN2
+139E  C1                               pop bc
+139F  CD 80 12                         call GX_NEXT_THIRD
+13A2  20 D3                            jr nz,ENT
+13A4  DD 6E 02                         ld l,(ix+2)
+13A7  DD 66 03                         ld h,(ix+3)
+13AA  23                               inc hl
+13AB  DD 75 02                         ld (ix+2),l
+13AE  DD 74 03                         ld (ix+3),h
+13B1  DD 6E 0A                         ld l,(ix+10)
+13B4  DD 66 0B                         ld h,(ix+11)
+13B7  01 04 00                         ld bc,4
+13BA  09                               add hl,bc
+13BB  DD 75 0A                         ld (ix+10),l
+13BE  DD 74 0B                         ld (ix+11),h
+13C1  DD 6E 04                         ld l,(ix+4)
+13C4  DD 66 05                         ld h,(ix+5)
+13C7  2B                               dec hl
+13C8  DD 75 04                         ld (ix+4),l
+13CB  DD 74 05                         ld (ix+5),h
+13CE  18 9B                            jr EN1
+13D0  CD 07 13                         call WB_IN_OUT
+13D3  DD 7E 06                         ld a,(ix+6)
+13D6  E6 01                            and 1
+13D8  C8                               ret z
+13D9  01 04 00                         ld bc,4
+13DC  09                               add hl,bc
+13DD  C9                               ret
+13DE  CD D0 13                         call EN_SRC
+13E1  06 04                            ld b,4
+13E3  7E                       EP1:    ld a,(hl)
+13E4  DD CB 06 4E                      bit 1,(ix+6)
+13E8  20 04                            jr nz,EP2
+13EA  0F                               rrca
+13EB  0F                               rrca
+13EC  0F                               rrca
+13ED  0F                               rrca
+13EE  CD 07 14                 EP2:    call EXPAND_NIB
+13F1  12                               ld (de),a
+13F2  13                               inc de
+13F3  12                               ld (de),a
+13F4  13                               inc de
+13F5  23                               inc hl
+13F6  10 EB                            djnz EP1
+13F8  C9                               ret
+13F9  CD D0 13                         call EN_SRC
+13FC  06 04                            ld b,4
+13FE  7E                       EC1:    ld a,(hl)
+13FF  12                               ld (de),a
+1400  13                               inc de
+1401  12                               ld (de),a
+1402  13                               inc de
+1403  23                               inc hl
+1404  10 F8                            djnz EC1
+1406  C9                               ret
+1407  C5                               push bc
+1408  07                               rlca
+1409  07                               rlca
+140A  07                               rlca
+140B  07                               rlca
+140C  4F                               ld c,a
+140D  06 04                            ld b,4
+140F  AF                               xor a
+1410  87                       EXN1:   add a,a
+1411  87                               add a,a
+1412  CB 21                            sla c
+1414  30 02                            jr nc,EXN2
+1416  F6 03                            or 3
+1418  10 F6                    EXN2:   djnz EXN1
+141A  C1                               pop bc
+141B  C9                               ret
+141C  C1                       P_GET:  pop bc
+141D  E1                               pop hl
+141E  DD E5                            push ix
+1420  FD E5                            push iy
+1422  C5                               push bc
+1423  D5                               push de
 1424  DD E1                            pop ix
-1426  E5                               push hl
-1427  C5                               push bc
-1428  C9                               ret
-1429  FD 21 BA 73                      ld iy,PARAM_AREA
-142D  DD 46 00                         ld b,(ix+0)
-1430  DD 23                            inc ix
-1432  DD 23                            inc ix
-1434  C5                               push bc
-1435  5E                               ld e,(hl)
-1436  23                               inc hl
-1437  56                               ld d,(hl)
-1438  23                               inc hl
-1439  7A                               ld a,d
-143A  B3                               or e
-143B  20 0A                            jr nz,PC_HAVE
+1426  CD 31 14                         call PARAM_COPY
+1429  C1                               pop bc
+142A  FD E1                            pop iy
+142C  DD E1                            pop ix
+142E  E5                               push hl
+142F  C5                               push bc
+1430  C9                               ret
+1431  FD 21 BA 73                      ld iy,PARAM_AREA
+1435  DD 46 00                         ld b,(ix+0)
+1438  DD 23                            inc ix
+143A  DD 23                            inc ix
+143C  C5                               push bc
 143D  5E                               ld e,(hl)
 143E  23                               inc hl
 143F  56                               ld d,(hl)
 1440  23                               inc hl
-1441  EB                               ex de,hl
-1442  7E                               ld a,(hl)
-1443  23                               inc hl
-1444  66                               ld h,(hl)
-1445  6F                               ld l,a
-1446  EB                               ex de,hl
-1447  DD CB 01 7E                      bit 7,(ix+1)
-144B  28 0C                            jr z,PC_COPY
-144D  FD 73 00                         ld (iy+0),e
-1450  FD 72 01                         ld (iy+1),d
-1453  FD 23                            inc iy
-1455  FD 23                            inc iy
-1457  18 11                            jr PC_END
-1459  E5                               push hl
-145A  DD 4E 00                         ld c,(ix+0)
-145D  DD 46 01                         ld b,(ix+1)
-1460  EB                               ex de,hl
-1461  FD E5                            push iy
-1463  D1                               pop de
-1464  ED B0                            ldir
-1466  D5                               push de
-1467  FD E1                            pop iy
-1469  E1                               pop hl
-146A  DD 23                    PC_END: inc ix
-146C  DD 23                            inc ix
-146E  C1                               pop bc
-146F  10 C3                            djnz PC_NEXT
-1471  C9                               ret
-1472  11 91 15                         ld de,D_ACTIVATE
-1475  CD 14 14                         call P_GET
-1478  2A BA 73                         ld hl,(PARAM_AREA)
-147B  3A BC 73                         ld a,(PARAM_AREA+2)
-147E  B7                               or a
-147F  CA 18 16                         jp z,ACTIVATE_SAFE
-1482  37                               scf
-1483  C3 18 16                         jp ACTIVATE_SAFE
-1486  11 97 15                         ld de,D_PUTOBJ
-1489  CD 14 14                         call P_GET
-148C  DD E5                            push ix
-148E  DD 2A BA 73                      ld ix,(PARAM_AREA)
-1492  3A BC 73                         ld a,(PARAM_AREA+2)
-1495  47                               ld b,a
-1496  CD 21 16                         call PUTOBJ_SAFE
-1499  DD E1                            pop ix
-149B  C9                               ret
-149C  11 9D 15                         ld de,D_INITTAB
-149F  CD 14 14                         call P_GET
-14A2  3A BA 73                         ld a,(PARAM_AREA)
-14A5  2A BB 73                         ld hl,(PARAM_AREA+1)
-14A8  C3 E2 04                         jp INIT_TABLE_IMPL
-14AB  11 A3 15                         ld de,D_VRAMQ
-14AE  CD 14 14                         call P_GET
-14B1  FD E5                            push iy
-14B3  CD CD 14                         call VRAMQ_ARGS
-14B6  CD C8 05                         call GET_VRAM_IMPL
-14B9  FD E1                            pop iy
-14BB  C9                               ret
-14BC  11 A3 15                         ld de,D_VRAMQ
-14BF  CD 14 14                         call P_GET
-14C2  FD E5                            push iy
-14C4  CD CD 14                         call VRAMQ_ARGS
-14C7  CD AA 05                         call PUT_VRAM_IMPL
-14CA  FD E1                            pop iy
-14CC  C9                               ret
-14CD  3A BA 73                         ld a,(PARAM_AREA)
-14D0  ED 5B BB 73                      ld de,(PARAM_AREA+1)
-14D4  2A BD 73                         ld hl,(PARAM_AREA+3)
-14D7  FD 2A BF 73                      ld iy,(PARAM_AREA+5)
-14DB  C9                               ret
-14DC  11 AF 15                         ld de,D_BYTE
-14DF  CD 14 14                         call P_GET
-14E2  3A BA 73                         ld a,(PARAM_AREA)
-14E5  C3 5F 06                         jp INIT_SPR_ORDER_IMPL
-14E8  11 AF 15                         ld de,D_BYTE
-14EB  CD 14 14                         call P_GET
-14EE  3A BA 73                         ld a,(PARAM_AREA)
-14F1  C3 6C 06                         jp WR_SPR_NM_TBL_IMPL
-14F4  11 C7 15                         ld de,D_TWOWORD
-14F7  CD 14 14                         call P_GET
-14FA  2A BA 73                         ld hl,(PARAM_AREA)
-14FD  ED 5B BC 73                      ld de,(PARAM_AREA+2)
-1501  C3 81 08                         jp INIT_TIMER_IMPL
-1504  11 AF 15                         ld de,D_BYTE
-1507  CD 14 14                         call P_GET
-150A  3A BA 73                         ld a,(PARAM_AREA)
-150D  C3 21 09                         jp FREE_SIGNAL_IMPL
-1510  11 D3 15                         ld de,D_REQSIG
-1513  CD 14 14                         call P_GET
-1516  3A BA 73                         ld a,(PARAM_AREA)
-1519  2A BB 73                         ld hl,(PARAM_AREA+1)
-151C  CD 98 08                         call REQUEST_SIGNAL_IMPL
-151F  6F                               ld l,a
-1520  26 00                            ld h,0
-1522  C9                               ret
-1523  11 AF 15                         ld de,D_BYTE
-1526  CD 14 14                         call P_GET
-1529  3A BA 73                         ld a,(PARAM_AREA)
-152C  CD 0C 09                         call TEST_SIGNAL_IMPL
-152F  6F                               ld l,a
-1530  26 00                            ld h,0
-1532  C9                               ret
-1533  11 B3 15                         ld de,D_TWOBYTE
-1536  CD 14 14                         call P_GET
-1539  2A BA 73                         ld hl,(PARAM_AREA)
-153C  45                               ld b,l
-153D  4C                               ld c,h
-153E  C3 B9 04                         jp WRITE_REGISTER_IMPL
-1541  11 B9 15                         ld de,D_RWVRAM
-1544  CD 14 14                         call P_GET
-1547  CD 59 15                         call RWVRAM_ARGS
-154A  C3 8B 04                         jp WRITE_VRAM_IMPL
-154D  11 B9 15                         ld de,D_RWVRAM
-1550  CD 14 14                         call P_GET
-1553  CD 59 15                         call RWVRAM_ARGS
-1556  C3 9B 04                         jp READ_VRAM_IMPL
-1559  2A BA 73                         ld hl,(PARAM_AREA)
-155C  ED 5B BC 73                      ld de,(PARAM_AREA+2)
-1560  ED 4B BE 73                      ld bc,(PARAM_AREA+4)
-1564  C9                               ret
-1565  11 C1 15                         ld de,D_BYTEVAR
-1568  CD 14 14                         call P_GET
-156B  3A BA 73                         ld a,(PARAM_AREA)
-156E  2A BB 73                         ld hl,(PARAM_AREA+1)
-1571  C3 E7 05                         jp INIT_WRITER_IMPL
-1574  11 CD 15                         ld de,D_BYTEWORD
-1577  CD 14 14                         call P_GET
-157A  3A BA 73                         ld a,(PARAM_AREA)
-157D  47                               ld b,a
-157E  2A BB 73                         ld hl,(PARAM_AREA+1)
-1581  C3 F9 09                         jp SOUND_INIT_IMPL
-1584  11 AF 15                         ld de,D_BYTE
-1587  CD 14 14                         call P_GET
-158A  3A BA 73                         ld a,(PARAM_AREA)
-158D  47                               ld b,a
-158E  C3 06 16                         jp PLAY_IT_SAFE
-1591  02 00 FE FF 01 00        D_ACTIVATE:     dw 2, 0FFFEh, 1
-1597  02 00 02 00 01 00        D_PUTOBJ:       dw 2, 2, 1
-159D  02 00 01 00 02 00        D_INITTAB:      dw 2, 1, 2
-15A3  05 00 01 00 01 00 01 00  D_VRAMQ:        dw 5, 1, 1, 1, 0FFFEh, 2
-15AF  01 00 01 00              D_BYTE:         dw 1, 1
-15B3  02 00 01 00 01 00        D_TWOBYTE:      dw 2, 1, 1
-15B9  03 00 FE FF 02 00 02 00  D_RWVRAM:       dw 3, 0FFFEh, 2, 2
-15C1  02 00 01 00 FE FF        D_BYTEVAR:      dw 2, 1, 0FFFEh
-15C7  02 00 02 00 02 00        D_TWOWORD:      dw 2, 2, 2
-15CD  02 00 01 00 02 00        D_BYTEWORD:     dw 2, 1, 2
-15D3  02 00 01 00 02 00        D_REQSIG:       dw 2, 1, 2
-15D9  DD E5                            push ix
-15DB  FD E5                            push iy
-15DD  CD E7 11                         call REFLECT_VERTICAL_IMPL
-15E0  18 48                            jr POP_IX_IY
-15E2  DD E5                            push ix
-15E4  FD E5                            push iy
-15E6  CD F1 11                         call REFLECT_HORIZONTAL_IMPL
-15E9  18 3F                            jr POP_IX_IY
-15EB  DD E5                            push ix
-15ED  FD E5                            push iy
-15EF  CD FB 11                         call ROTATE_90_IMPL
-15F2  18 36                            jr POP_IX_IY
-15F4  DD E5                            push ix
-15F6  FD E5                            push iy
-15F8  CD 57 13                         call ENLARGE_IMPL
-15FB  18 2D                            jr POP_IX_IY
-15FD  DD E5                            push ix
-15FF  FD E5                            push iy
-1601  CD 3C 06                         call WRITER_IMPL
-1604  18 24                            jr POP_IX_IY
-1606  DD E5                            push ix
-1608  FD E5                            push iy
-160A  CD 35 0A                         call PLAY_IT_IMPL
-160D  18 1B                            jr POP_IX_IY
-160F  DD E5                            push ix
-1611  FD E5                            push iy
-1613  CD 1C 0B                         call SOUND_MAN_IMPL
-1616  18 12                            jr POP_IX_IY
-1618  DD E5                            push ix
-161A  FD E5                            push iy
-161C  CD CF 0C                         call ACTIVATE_IMPL
-161F  18 09                            jr POP_IX_IY
-1621  DD E5                            push ix
-1623  FD E5                            push iy
-1625  CD A2 0D                         call PUTOBJ_IMPL
-1628  18 00                            jr POP_IX_IY
-162A  FD E1                            pop iy
-162C  DD E1                            pop ix
-162E  C9                               ret
-162F  00 01 02 03 04 05 06 07  	db 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,6,16,17,18,5,3,19,20
-1647  15 16 17 18 19 1A 18 1B  	db 21,22,23,24,25,26,24,27,28,29,30,31,32,33,34,35,36,37,38,39,40,6,41,42
-165F  1F 7F FF F0 F0 F0 F0 F0  	db 01Fh,07Fh,0FFh,0F0h,0F0h,0F0h,0F0h,0F0h
-1667  FF FF FF 00 00 00 00 00  	db 0FFh,0FFh,0FFh,000h,000h,000h,000h,000h
-166F  81 87 8F 0F 0F 0F 0F 0F  	db 081h,087h,08Fh,00Fh,00Fh,00Fh,00Fh,00Fh
-1677  FF FF FF 00 00 00 00 00  	db 0FFh,0FFh,0FFh,000h,000h,000h,000h,000h
-167F  FC FF FF 07 07 07 07 07  	db 0FCh,0FFh,0FFh,007h,007h,007h,007h,007h
-1687  0F 0F 8F 8F 8F 8F 8F 8F  	db 00Fh,00Fh,08Fh,08Fh,08Fh,08Fh,08Fh,08Fh
-168F  00 00 00 00 00 00 00 00  	db 000h,000h,000h,000h,000h,000h,000h,000h
-1697  03 03 03 03 03 03 03 03  	db 003h,003h,003h,003h,003h,003h,003h,003h
-169F  FF FF FF C0 C0 C0 FF FF  	db 0FFh,0FFh,0FFh,0C0h,0C0h,0C0h,0FFh,0FFh
-16A7  FC FC F8 00 00 00 F8 F8  	db 0FCh,0FCh,0F8h,000h,000h,000h,0F8h,0F8h
-16AF  1F 3F 7F 78 78 78 78 78  	db 01Fh,03Fh,07Fh,078h,078h,078h,078h,078h
-16B7  FF FF FF 00 00 00 00 00  	db 0FFh,0FFh,0FFh,000h,000h,000h,000h,000h
-16BF  C0 C3 87 07 07 0F 0F 0F  	db 0C0h,0C3h,087h,007h,007h,00Fh,00Fh,00Fh
-16C7  FF FF FF 80 80 80 80 80  	db 0FFh,0FFh,0FFh,080h,080h,080h,080h,080h
-16CF  FE FF FF 03 03 03 03 03  	db 0FEh,0FFh,0FFh,003h,003h,003h,003h,003h
-16D7  00 80 80 C0 C0 C0 C0 C0  	db 000h,080h,080h,0C0h,0C0h,0C0h,0C0h,0C0h
-16DF  F0 F1 F1 F3 F3 F3 F3 F3  	db 0F0h,0F1h,0F1h,0F3h,0F3h,0F3h,0F3h,0F3h
-16E7  3F FF FF E0 C0 C0 C0 E0  	db 03Fh,0FFh,0FFh,0E0h,0C0h,0C0h,0C0h,0E0h
-16EF  FC FF FF 0F 07 07 07 07  	db 0FCh,0FFh,0FFh,00Fh,007h,007h,007h,007h
-16F7  FF FF FF F0 F0 F0 F0 F0  	db 0FFh,0FFh,0FFh,0F0h,0F0h,0F0h,0F0h,0F0h
-16FF  F8 FE FF 0F 0F 0F 0F 0F  	db 0F8h,0FEh,0FFh,00Fh,00Fh,00Fh,00Fh,00Fh
-1707  F0 F0 F0 F0 FF 7F 1F 00  	db 0F0h,0F0h,0F0h,0F0h,0FFh,07Fh,01Fh,000h
-170F  00 00 00 00 FF FF FF 00  	db 000h,000h,000h,000h,0FFh,0FFh,0FFh,000h
-1717  0F 0F 0F 0F 8F 87 81 00  	db 00Fh,00Fh,00Fh,00Fh,08Fh,087h,081h,000h
-171F  00 00 00 00 FF FF FF 00  	db 000h,000h,000h,000h,0FFh,0FFh,0FFh,000h
-1727  07 07 07 07 FF FF FC 00  	db 007h,007h,007h,007h,0FFh,0FFh,0FCh,000h
-172F  8F 8F 8F 8F 8F 0F 07 00  	db 08Fh,08Fh,08Fh,08Fh,08Fh,00Fh,007h,000h
-1737  03 03 03 03 C3 E3 E0 00  	db 003h,003h,003h,003h,0C3h,0E3h,0E0h,000h
-173F  C0 C0 C0 C0 FF FF FF 00  	db 0C0h,0C0h,0C0h,0C0h,0FFh,0FFh,0FFh,000h
-1747  00 00 00 00 FC FC FC 00  	db 000h,000h,000h,000h,0FCh,0FCh,0FCh,000h
-174F  78 78 78 78 7F 3F 1F 00  	db 078h,078h,078h,078h,07Fh,03Fh,01Fh,000h
-1757  00 00 00 00 FF FF FF 00  	db 000h,000h,000h,000h,0FFh,0FFh,0FFh,000h
-175F  0F 0F 07 07 87 C3 C0 00  	db 00Fh,00Fh,007h,007h,087h,0C3h,0C0h,000h
-1767  80 80 80 80 FF FF FF 00  	db 080h,080h,080h,080h,0FFh,0FFh,0FFh,000h
-176F  03 03 03 03 FF FF FE 00  	db 003h,003h,003h,003h,0FFh,0FFh,0FEh,000h
-1777  C0 C0 C0 C0 87 87 07 00  	db 0C0h,0C0h,0C0h,0C0h,087h,087h,007h,000h
-177F  00 00 00 01 FF FF FF 00  	db 000h,000h,000h,001h,0FFh,0FFh,0FFh,000h
-1787  F3 F3 F3 F3 E3 E3 C3 00  	db 0F3h,0F3h,0F3h,0F3h,0E3h,0E3h,0C3h,000h
-178F  FF FF FF E0 C0 C0 C0 00  	db 0FFh,0FFh,0FFh,0E0h,0C0h,0C0h,0C0h,000h
-1797  FF FF FF 07 07 07 07 00  	db 0FFh,0FFh,0FFh,007h,007h,007h,007h,000h
-179F  8F 8F 8F 8F 8F 8F 8F 00  	db 08Fh,08Fh,08Fh,08Fh,08Fh,08Fh,08Fh,000h
-17A7  F0 F0 F0 F0 F0 F0 F0 00  	db 0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,000h
-17AF  0F 0F 0F 0F 0F 0F 0F 00  	db 00Fh,00Fh,00Fh,00Fh,00Fh,00Fh,00Fh,000h
-17B7  60 60 60 60 60 60 60 60  	db 060h,060h,060h,060h,060h,060h,060h,060h
-17BF  60 60 60 00 00 00 00 00  	db 060h,060h,060h,000h,000h,000h,000h,000h
-17C7  80 80 80 80 80 80 80 80  	db 080h,080h,080h,080h,080h,080h,080h,080h
-17CF  A0 A0 A0 00 00 00 00 00  	db 0A0h,0A0h,0A0h,000h,000h,000h,000h,000h
-17D7  A0 A0 A0 A0 A0 A0 A0 A0  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h
+1441  7A                               ld a,d
+1442  B3                               or e
+1443  20 0A                            jr nz,PC_HAVE
+1445  5E                               ld e,(hl)
+1446  23                               inc hl
+1447  56                               ld d,(hl)
+1448  23                               inc hl
+1449  EB                               ex de,hl
+144A  7E                               ld a,(hl)
+144B  23                               inc hl
+144C  66                               ld h,(hl)
+144D  6F                               ld l,a
+144E  EB                               ex de,hl
+144F  DD CB 01 7E                      bit 7,(ix+1)
+1453  28 0C                            jr z,PC_COPY
+1455  FD 73 00                         ld (iy+0),e
+1458  FD 72 01                         ld (iy+1),d
+145B  FD 23                            inc iy
+145D  FD 23                            inc iy
+145F  18 11                            jr PC_END
+1461  E5                               push hl
+1462  DD 4E 00                         ld c,(ix+0)
+1465  DD 46 01                         ld b,(ix+1)
+1468  EB                               ex de,hl
+1469  FD E5                            push iy
+146B  D1                               pop de
+146C  ED B0                            ldir
+146E  D5                               push de
+146F  FD E1                            pop iy
+1471  E1                               pop hl
+1472  DD 23                    PC_END: inc ix
+1474  DD 23                            inc ix
+1476  C1                               pop bc
+1477  10 C3                            djnz PC_NEXT
+1479  C9                               ret
+147A  11 99 15                         ld de,D_ACTIVATE
+147D  CD 1C 14                         call P_GET
+1480  2A BA 73                         ld hl,(PARAM_AREA)
+1483  3A BC 73                         ld a,(PARAM_AREA+2)
+1486  B7                               or a
+1487  CA 20 16                         jp z,ACTIVATE_SAFE
+148A  37                               scf
+148B  C3 20 16                         jp ACTIVATE_SAFE
+148E  11 9F 15                         ld de,D_PUTOBJ
+1491  CD 1C 14                         call P_GET
+1494  DD E5                            push ix
+1496  DD 2A BA 73                      ld ix,(PARAM_AREA)
+149A  3A BC 73                         ld a,(PARAM_AREA+2)
+149D  47                               ld b,a
+149E  CD 29 16                         call PUTOBJ_SAFE
+14A1  DD E1                            pop ix
+14A3  C9                               ret
+14A4  11 A5 15                         ld de,D_INITTAB
+14A7  CD 1C 14                         call P_GET
+14AA  3A BA 73                         ld a,(PARAM_AREA)
+14AD  2A BB 73                         ld hl,(PARAM_AREA+1)
+14B0  C3 E2 04                         jp INIT_TABLE_IMPL
+14B3  11 AB 15                         ld de,D_VRAMQ
+14B6  CD 1C 14                         call P_GET
+14B9  FD E5                            push iy
+14BB  CD D5 14                         call VRAMQ_ARGS
+14BE  CD C8 05                         call GET_VRAM_IMPL
+14C1  FD E1                            pop iy
+14C3  C9                               ret
+14C4  11 AB 15                         ld de,D_VRAMQ
+14C7  CD 1C 14                         call P_GET
+14CA  FD E5                            push iy
+14CC  CD D5 14                         call VRAMQ_ARGS
+14CF  CD AA 05                         call PUT_VRAM_IMPL
+14D2  FD E1                            pop iy
+14D4  C9                               ret
+14D5  3A BA 73                         ld a,(PARAM_AREA)
+14D8  ED 5B BB 73                      ld de,(PARAM_AREA+1)
+14DC  2A BD 73                         ld hl,(PARAM_AREA+3)
+14DF  FD 2A BF 73                      ld iy,(PARAM_AREA+5)
+14E3  C9                               ret
+14E4  11 B7 15                         ld de,D_BYTE
+14E7  CD 1C 14                         call P_GET
+14EA  3A BA 73                         ld a,(PARAM_AREA)
+14ED  C3 5F 06                         jp INIT_SPR_ORDER_IMPL
+14F0  11 B7 15                         ld de,D_BYTE
+14F3  CD 1C 14                         call P_GET
+14F6  3A BA 73                         ld a,(PARAM_AREA)
+14F9  C3 6C 06                         jp WR_SPR_NM_TBL_IMPL
+14FC  11 CF 15                         ld de,D_TWOWORD
+14FF  CD 1C 14                         call P_GET
+1502  2A BA 73                         ld hl,(PARAM_AREA)
+1505  ED 5B BC 73                      ld de,(PARAM_AREA+2)
+1509  C3 81 08                         jp INIT_TIMER_IMPL
+150C  11 B7 15                         ld de,D_BYTE
+150F  CD 1C 14                         call P_GET
+1512  3A BA 73                         ld a,(PARAM_AREA)
+1515  C3 21 09                         jp FREE_SIGNAL_IMPL
+1518  11 DB 15                         ld de,D_REQSIG
+151B  CD 1C 14                         call P_GET
+151E  3A BA 73                         ld a,(PARAM_AREA)
+1521  2A BB 73                         ld hl,(PARAM_AREA+1)
+1524  CD 98 08                         call REQUEST_SIGNAL_IMPL
+1527  6F                               ld l,a
+1528  26 00                            ld h,0
+152A  C9                               ret
+152B  11 B7 15                         ld de,D_BYTE
+152E  CD 1C 14                         call P_GET
+1531  3A BA 73                         ld a,(PARAM_AREA)
+1534  CD 0C 09                         call TEST_SIGNAL_IMPL
+1537  6F                               ld l,a
+1538  26 00                            ld h,0
+153A  C9                               ret
+153B  11 BB 15                         ld de,D_TWOBYTE
+153E  CD 1C 14                         call P_GET
+1541  2A BA 73                         ld hl,(PARAM_AREA)
+1544  45                               ld b,l
+1545  4C                               ld c,h
+1546  C3 B9 04                         jp WRITE_REGISTER_IMPL
+1549  11 C1 15                         ld de,D_RWVRAM
+154C  CD 1C 14                         call P_GET
+154F  CD 61 15                         call RWVRAM_ARGS
+1552  C3 8B 04                         jp WRITE_VRAM_IMPL
+1555  11 C1 15                         ld de,D_RWVRAM
+1558  CD 1C 14                         call P_GET
+155B  CD 61 15                         call RWVRAM_ARGS
+155E  C3 9B 04                         jp READ_VRAM_IMPL
+1561  2A BA 73                         ld hl,(PARAM_AREA)
+1564  ED 5B BC 73                      ld de,(PARAM_AREA+2)
+1568  ED 4B BE 73                      ld bc,(PARAM_AREA+4)
+156C  C9                               ret
+156D  11 C9 15                         ld de,D_BYTEVAR
+1570  CD 1C 14                         call P_GET
+1573  3A BA 73                         ld a,(PARAM_AREA)
+1576  2A BB 73                         ld hl,(PARAM_AREA+1)
+1579  C3 E7 05                         jp INIT_WRITER_IMPL
+157C  11 D5 15                         ld de,D_BYTEWORD
+157F  CD 1C 14                         call P_GET
+1582  3A BA 73                         ld a,(PARAM_AREA)
+1585  47                               ld b,a
+1586  2A BB 73                         ld hl,(PARAM_AREA+1)
+1589  C3 F9 09                         jp SOUND_INIT_IMPL
+158C  11 B7 15                         ld de,D_BYTE
+158F  CD 1C 14                         call P_GET
+1592  3A BA 73                         ld a,(PARAM_AREA)
+1595  47                               ld b,a
+1596  C3 0E 16                         jp PLAY_IT_SAFE
+1599  02 00 FE FF 01 00        D_ACTIVATE:     dw 2, 0FFFEh, 1
+159F  02 00 02 00 01 00        D_PUTOBJ:       dw 2, 2, 1
+15A5  02 00 01 00 02 00        D_INITTAB:      dw 2, 1, 2
+15AB  05 00 01 00 01 00 01 00  D_VRAMQ:        dw 5, 1, 1, 1, 0FFFEh, 2
+15B7  01 00 01 00              D_BYTE:         dw 1, 1
+15BB  02 00 01 00 01 00        D_TWOBYTE:      dw 2, 1, 1
+15C1  03 00 FE FF 02 00 02 00  D_RWVRAM:       dw 3, 0FFFEh, 2, 2
+15C9  02 00 01 00 FE FF        D_BYTEVAR:      dw 2, 1, 0FFFEh
+15CF  02 00 02 00 02 00        D_TWOWORD:      dw 2, 2, 2
+15D5  02 00 01 00 02 00        D_BYTEWORD:     dw 2, 1, 2
+15DB  02 00 01 00 02 00        D_REQSIG:       dw 2, 1, 2
+15E1  DD E5                            push ix
+15E3  FD E5                            push iy
+15E5  CD EF 11                         call REFLECT_VERTICAL_IMPL
+15E8  18 48                            jr POP_IX_IY
+15EA  DD E5                            push ix
+15EC  FD E5                            push iy
+15EE  CD F9 11                         call REFLECT_HORIZONTAL_IMPL
+15F1  18 3F                            jr POP_IX_IY
+15F3  DD E5                            push ix
+15F5  FD E5                            push iy
+15F7  CD 03 12                         call ROTATE_90_IMPL
+15FA  18 36                            jr POP_IX_IY
+15FC  DD E5                            push ix
+15FE  FD E5                            push iy
+1600  CD 5F 13                         call ENLARGE_IMPL
+1603  18 2D                            jr POP_IX_IY
+1605  DD E5                            push ix
+1607  FD E5                            push iy
+1609  CD 3C 06                         call WRITER_IMPL
+160C  18 24                            jr POP_IX_IY
+160E  DD E5                            push ix
+1610  FD E5                            push iy
+1612  CD 35 0A                         call PLAY_IT_IMPL
+1615  18 1B                            jr POP_IX_IY
+1617  DD E5                            push ix
+1619  FD E5                            push iy
+161B  CD 1C 0B                         call SOUND_MAN_IMPL
+161E  18 12                            jr POP_IX_IY
+1620  DD E5                            push ix
+1622  FD E5                            push iy
+1624  CD CF 0C                         call ACTIVATE_IMPL
+1627  18 09                            jr POP_IX_IY
+1629  DD E5                            push ix
+162B  FD E5                            push iy
+162D  CD AA 0D                         call PUTOBJ_IMPL
+1630  18 00                            jr POP_IX_IY
+1632  FD E1                            pop iy
+1634  DD E1                            pop ix
+1636  C9                               ret
+1637  00 01 02 03 04 05 06 07  	db 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,6,16,17,18,5,3,19,20
+164F  15 16 17 18 19 1A 18 1B  	db 21,22,23,24,25,26,24,27,28,29,30,31,32,33,34,35,36,37,38,39,40,6,41,42
+1667  1F 7F FF F0 F0 F0 F0 F0  	db 01Fh,07Fh,0FFh,0F0h,0F0h,0F0h,0F0h,0F0h
+166F  FF FF FF 00 00 00 00 00  	db 0FFh,0FFh,0FFh,000h,000h,000h,000h,000h
+1677  81 87 8F 0F 0F 0F 0F 0F  	db 081h,087h,08Fh,00Fh,00Fh,00Fh,00Fh,00Fh
+167F  FF FF FF 00 00 00 00 00  	db 0FFh,0FFh,0FFh,000h,000h,000h,000h,000h
+1687  FC FF FF 07 07 07 07 07  	db 0FCh,0FFh,0FFh,007h,007h,007h,007h,007h
+168F  0F 0F 8F 8F 8F 8F 8F 8F  	db 00Fh,00Fh,08Fh,08Fh,08Fh,08Fh,08Fh,08Fh
+1697  00 00 00 00 00 00 00 00  	db 000h,000h,000h,000h,000h,000h,000h,000h
+169F  03 03 03 03 03 03 03 03  	db 003h,003h,003h,003h,003h,003h,003h,003h
+16A7  FF FF FF C0 C0 C0 FF FF  	db 0FFh,0FFh,0FFh,0C0h,0C0h,0C0h,0FFh,0FFh
+16AF  FC FC F8 00 00 00 F8 F8  	db 0FCh,0FCh,0F8h,000h,000h,000h,0F8h,0F8h
+16B7  1F 3F 7F 78 78 78 78 78  	db 01Fh,03Fh,07Fh,078h,078h,078h,078h,078h
+16BF  FF FF FF 00 00 00 00 00  	db 0FFh,0FFh,0FFh,000h,000h,000h,000h,000h
+16C7  C0 C3 87 07 07 0F 0F 0F  	db 0C0h,0C3h,087h,007h,007h,00Fh,00Fh,00Fh
+16CF  FF FF FF 80 80 80 80 80  	db 0FFh,0FFh,0FFh,080h,080h,080h,080h,080h
+16D7  FE FF FF 03 03 03 03 03  	db 0FEh,0FFh,0FFh,003h,003h,003h,003h,003h
+16DF  00 80 80 C0 C0 C0 C0 C0  	db 000h,080h,080h,0C0h,0C0h,0C0h,0C0h,0C0h
+16E7  F0 F1 F1 F3 F3 F3 F3 F3  	db 0F0h,0F1h,0F1h,0F3h,0F3h,0F3h,0F3h,0F3h
+16EF  3F FF FF E0 C0 C0 C0 E0  	db 03Fh,0FFh,0FFh,0E0h,0C0h,0C0h,0C0h,0E0h
+16F7  FC FF FF 0F 07 07 07 07  	db 0FCh,0FFh,0FFh,00Fh,007h,007h,007h,007h
+16FF  FF FF FF F0 F0 F0 F0 F0  	db 0FFh,0FFh,0FFh,0F0h,0F0h,0F0h,0F0h,0F0h
+1707  F8 FE FF 0F 0F 0F 0F 0F  	db 0F8h,0FEh,0FFh,00Fh,00Fh,00Fh,00Fh,00Fh
+170F  F0 F0 F0 F0 FF 7F 1F 00  	db 0F0h,0F0h,0F0h,0F0h,0FFh,07Fh,01Fh,000h
+1717  00 00 00 00 FF FF FF 00  	db 000h,000h,000h,000h,0FFh,0FFh,0FFh,000h
+171F  0F 0F 0F 0F 8F 87 81 00  	db 00Fh,00Fh,00Fh,00Fh,08Fh,087h,081h,000h
+1727  00 00 00 00 FF FF FF 00  	db 000h,000h,000h,000h,0FFh,0FFh,0FFh,000h
+172F  07 07 07 07 FF FF FC 00  	db 007h,007h,007h,007h,0FFh,0FFh,0FCh,000h
+1737  8F 8F 8F 8F 8F 0F 07 00  	db 08Fh,08Fh,08Fh,08Fh,08Fh,00Fh,007h,000h
+173F  03 03 03 03 C3 E3 E0 00  	db 003h,003h,003h,003h,0C3h,0E3h,0E0h,000h
+1747  C0 C0 C0 C0 FF FF FF 00  	db 0C0h,0C0h,0C0h,0C0h,0FFh,0FFh,0FFh,000h
+174F  00 00 00 00 FC FC FC 00  	db 000h,000h,000h,000h,0FCh,0FCh,0FCh,000h
+1757  78 78 78 78 7F 3F 1F 00  	db 078h,078h,078h,078h,07Fh,03Fh,01Fh,000h
+175F  00 00 00 00 FF FF FF 00  	db 000h,000h,000h,000h,0FFh,0FFh,0FFh,000h
+1767  0F 0F 07 07 87 C3 C0 00  	db 00Fh,00Fh,007h,007h,087h,0C3h,0C0h,000h
+176F  80 80 80 80 FF FF FF 00  	db 080h,080h,080h,080h,0FFh,0FFh,0FFh,000h
+1777  03 03 03 03 FF FF FE 00  	db 003h,003h,003h,003h,0FFh,0FFh,0FEh,000h
+177F  C0 C0 C0 C0 87 87 07 00  	db 0C0h,0C0h,0C0h,0C0h,087h,087h,007h,000h
+1787  00 00 00 01 FF FF FF 00  	db 000h,000h,000h,001h,0FFh,0FFh,0FFh,000h
+178F  F3 F3 F3 F3 E3 E3 C3 00  	db 0F3h,0F3h,0F3h,0F3h,0E3h,0E3h,0C3h,000h
+1797  FF FF FF E0 C0 C0 C0 00  	db 0FFh,0FFh,0FFh,0E0h,0C0h,0C0h,0C0h,000h
+179F  FF FF FF 07 07 07 07 00  	db 0FFh,0FFh,0FFh,007h,007h,007h,007h,000h
+17A7  8F 8F 8F 8F 8F 8F 8F 00  	db 08Fh,08Fh,08Fh,08Fh,08Fh,08Fh,08Fh,000h
+17AF  F0 F0 F0 F0 F0 F0 F0 00  	db 0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,000h
+17B7  0F 0F 0F 0F 0F 0F 0F 00  	db 00Fh,00Fh,00Fh,00Fh,00Fh,00Fh,00Fh,000h
+17BF  60 60 60 60 60 60 60 60  	db 060h,060h,060h,060h,060h,060h,060h,060h
+17C7  60 60 60 00 00 00 00 00  	db 060h,060h,060h,000h,000h,000h,000h,000h
+17CF  80 80 80 80 80 80 80 80  	db 080h,080h,080h,080h,080h,080h,080h,080h
+17D7  A0 A0 A0 00 00 00 00 00  	db 0A0h,0A0h,0A0h,000h,000h,000h,000h,000h
 17DF  A0 A0 A0 A0 A0 A0 A0 A0  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h
-17E7  00 00 00 00 00 00 00 00  	db 000h,000h,000h,000h,000h,000h,000h,000h
-17EF  20 20 20 20 20 20 20 20  	db 020h,020h,020h,020h,020h,020h,020h,020h
+17E7  A0 A0 A0 A0 A0 A0 A0 A0  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h
+17EF  00 00 00 00 00 00 00 00  	db 000h,000h,000h,000h,000h,000h,000h,000h
 17F7  20 20 20 20 20 20 20 20  	db 020h,020h,020h,020h,020h,020h,020h,020h
-17FF  30 30 30 00 00 00 30 30  	db 030h,030h,030h,000h,000h,000h,030h,030h
-1807  70 70 70 70 70 70 70 70  	db 070h,070h,070h,070h,070h,070h,070h,070h
-180F  70 70 70 00 00 00 00 00  	db 070h,070h,070h,000h,000h,000h,000h,000h
-1817  70 70 70 70 70 70 70 70  	db 070h,070h,070h,070h,070h,070h,070h,070h
-181F  50 50 50 70 70 70 70 70  	db 050h,050h,050h,070h,070h,070h,070h,070h
+17FF  20 20 20 20 20 20 20 20  	db 020h,020h,020h,020h,020h,020h,020h,020h
+1807  30 30 30 00 00 00 30 30  	db 030h,030h,030h,000h,000h,000h,030h,030h
+180F  70 70 70 70 70 70 70 70  	db 070h,070h,070h,070h,070h,070h,070h,070h
+1817  70 70 70 00 00 00 00 00  	db 070h,070h,070h,000h,000h,000h,000h,000h
+181F  70 70 70 70 70 70 70 70  	db 070h,070h,070h,070h,070h,070h,070h,070h
 1827  50 50 50 70 70 70 70 70  	db 050h,050h,050h,070h,070h,070h,070h,070h
-182F  00 70 70 70 70 70 70 70  	db 000h,070h,070h,070h,070h,070h,070h,070h
-1837  70 70 70 70 70 70 70 70  	db 070h,070h,070h,070h,070h,070h,070h,070h
-183F  30 30 30 30 30 30 30 30  	db 030h,030h,030h,030h,030h,030h,030h,030h
-1847  20 20 20 20 20 20 20 20  	db 020h,020h,020h,020h,020h,020h,020h,020h
-184F  60 60 60 60 60 60 60 60  	db 060h,060h,060h,060h,060h,060h,060h,060h
+182F  50 50 50 70 70 70 70 70  	db 050h,050h,050h,070h,070h,070h,070h,070h
+1837  00 70 70 70 70 70 70 70  	db 000h,070h,070h,070h,070h,070h,070h,070h
+183F  70 70 70 70 70 70 70 70  	db 070h,070h,070h,070h,070h,070h,070h,070h
+1847  30 30 30 30 30 30 30 30  	db 030h,030h,030h,030h,030h,030h,030h,030h
+184F  20 20 20 20 20 20 20 20  	db 020h,020h,020h,020h,020h,020h,020h,020h
 1857  60 60 60 60 60 60 60 60  	db 060h,060h,060h,060h,060h,060h,060h,060h
-185F  60 60 60 60 60 60 60 00  	db 060h,060h,060h,060h,060h,060h,060h,000h
-1867  00 00 00 00 60 60 60 00  	db 000h,000h,000h,000h,060h,060h,060h,000h
-186F  80 80 80 80 80 80 80 00  	db 080h,080h,080h,080h,080h,080h,080h,000h
-1877  00 00 00 00 A0 A0 A0 00  	db 000h,000h,000h,000h,0A0h,0A0h,0A0h,000h
-187F  A0 A0 A0 A0 A0 A0 A0 00  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,000h
+185F  60 60 60 60 60 60 60 60  	db 060h,060h,060h,060h,060h,060h,060h,060h
+1867  60 60 60 60 60 60 60 00  	db 060h,060h,060h,060h,060h,060h,060h,000h
+186F  00 00 00 00 60 60 60 00  	db 000h,000h,000h,000h,060h,060h,060h,000h
+1877  80 80 80 80 80 80 80 00  	db 080h,080h,080h,080h,080h,080h,080h,000h
+187F  00 00 00 00 A0 A0 A0 00  	db 000h,000h,000h,000h,0A0h,0A0h,0A0h,000h
 1887  A0 A0 A0 A0 A0 A0 A0 00  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,000h
-188F  20 20 20 20 20 20 20 00  	db 020h,020h,020h,020h,020h,020h,020h,000h
+188F  A0 A0 A0 A0 A0 A0 A0 00  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,000h
 1897  20 20 20 20 20 20 20 00  	db 020h,020h,020h,020h,020h,020h,020h,000h
-189F  00 00 00 00 30 30 30 00  	db 000h,000h,000h,000h,030h,030h,030h,000h
-18A7  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
-18AF  00 00 00 00 70 70 70 00  	db 000h,000h,000h,000h,070h,070h,070h,000h
-18B7  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
-18BF  70 70 70 70 50 50 50 00  	db 070h,070h,070h,070h,050h,050h,050h,000h
+189F  20 20 20 20 20 20 20 00  	db 020h,020h,020h,020h,020h,020h,020h,000h
+18A7  00 00 00 00 30 30 30 00  	db 000h,000h,000h,000h,030h,030h,030h,000h
+18AF  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
+18B7  00 00 00 00 70 70 70 00  	db 000h,000h,000h,000h,070h,070h,070h,000h
+18BF  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
 18C7  70 70 70 70 50 50 50 00  	db 070h,070h,070h,070h,050h,050h,050h,000h
-18CF  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
-18D7  00 00 00 70 70 70 70 00  	db 000h,000h,000h,070h,070h,070h,070h,000h
-18DF  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
-18E7  30 30 30 30 30 30 30 00  	db 030h,030h,030h,030h,030h,030h,030h,000h
-18EF  20 20 20 20 20 20 20 00  	db 020h,020h,020h,020h,020h,020h,020h,000h
-18F7  A0 A0 A0 A0 A0 A0 A0 00  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,000h
-18FF  60 60 60 60 60 60 60 00  	db 060h,060h,060h,060h,060h,060h,060h,000h
+18CF  70 70 70 70 50 50 50 00  	db 070h,070h,070h,070h,050h,050h,050h,000h
+18D7  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
+18DF  00 00 00 70 70 70 70 00  	db 000h,000h,000h,070h,070h,070h,070h,000h
+18E7  70 70 70 70 70 70 70 00  	db 070h,070h,070h,070h,070h,070h,070h,000h
+18EF  30 30 30 30 30 30 30 00  	db 030h,030h,030h,030h,030h,030h,030h,000h
+18F7  20 20 20 20 20 20 20 00  	db 020h,020h,020h,020h,020h,020h,020h,000h
+18FF  A0 A0 A0 A0 A0 A0 A0 00  	db 0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,0A0h,000h
 1907  60 60 60 60 60 60 60 00  	db 060h,060h,060h,060h,060h,060h,060h,000h
-190F  3C 42 99 A1 A1 99 42 3C  	db 03Ch,042h,099h,0A1h,0A1h,099h,042h,03Ch
-1917  F8 20 20 20 20 00 00 00  	db 0F8h,020h,020h,020h,020h,000h,000h,000h
-191F  88 D8 A8 88 88 00 00 00  	db 088h,0D8h,0A8h,088h,088h,000h,000h,000h
-1927  00 00 00 00 00 00 00 00  	db 000h,000h,000h,000h,000h,000h,000h,000h
-192F  18 18 18 18 18 00 18 00  	db 018h,018h,018h,018h,018h,000h,018h,000h
-1937  6C 6C 48 00 00 00 00 00  	db 06Ch,06Ch,048h,000h,000h,000h,000h,000h
-193F  6C 6C FE 6C FE 6C 6C 00  	db 06Ch,06Ch,0FEh,06Ch,0FEh,06Ch,06Ch,000h
-1947  10 7E D0 7C 16 FC 10 00  	db 010h,07Eh,0D0h,07Ch,016h,0FCh,010h,000h
-194F  C6 CC 18 30 60 CC 8C 00  	db 0C6h,0CCh,018h,030h,060h,0CCh,08Ch,000h
-1957  70 D8 70 76 DC CC 76 00  	db 070h,0D8h,070h,076h,0DCh,0CCh,076h,000h
-195F  18 18 30 00 00 00 00 00  	db 018h,018h,030h,000h,000h,000h,000h,000h
-1967  0C 18 30 30 30 18 0C 00  	db 00Ch,018h,030h,030h,030h,018h,00Ch,000h
-196F  30 18 0C 0C 0C 18 30 00  	db 030h,018h,00Ch,00Ch,00Ch,018h,030h,000h
-1977  00 6C 38 FE 38 6C 00 00  	db 000h,06Ch,038h,0FEh,038h,06Ch,000h,000h
-197F  00 18 18 7E 18 18 00 00  	db 000h,018h,018h,07Eh,018h,018h,000h,000h
-1987  00 00 00 00 00 18 18 30  	db 000h,000h,000h,000h,000h,018h,018h,030h
-198F  00 00 00 7E 00 00 00 00  	db 000h,000h,000h,07Eh,000h,000h,000h,000h
-1997  00 00 00 00 00 18 18 00  	db 000h,000h,000h,000h,000h,018h,018h,000h
-199F  02 06 0C 18 30 60 40 00  	db 002h,006h,00Ch,018h,030h,060h,040h,000h
-19A7  3C 66 6E 7E 76 66 3C 00  	db 03Ch,066h,06Eh,07Eh,076h,066h,03Ch,000h
-19AF  18 38 18 18 18 18 7E 00  	db 018h,038h,018h,018h,018h,018h,07Eh,000h
-19B7  3C 66 06 0C 30 60 7E 00  	db 03Ch,066h,006h,00Ch,030h,060h,07Eh,000h
-19BF  7E 0C 18 0C 06 66 3C 00  	db 07Eh,00Ch,018h,00Ch,006h,066h,03Ch,000h
-19C7  0C 1C 3C 6C 7E 0C 0C 00  	db 00Ch,01Ch,03Ch,06Ch,07Eh,00Ch,00Ch,000h
-19CF  7E 60 7C 06 06 66 3C 00  	db 07Eh,060h,07Ch,006h,006h,066h,03Ch,000h
-19D7  1C 30 60 7C 66 66 3C 00  	db 01Ch,030h,060h,07Ch,066h,066h,03Ch,000h
-19DF  7E 06 0C 18 30 30 30 00  	db 07Eh,006h,00Ch,018h,030h,030h,030h,000h
-19E7  3C 66 66 3C 66 66 3C 00  	db 03Ch,066h,066h,03Ch,066h,066h,03Ch,000h
-19EF  3C 66 66 3E 06 0C 38 00  	db 03Ch,066h,066h,03Eh,006h,00Ch,038h,000h
-19F7  00 18 18 00 18 18 00 00  	db 000h,018h,018h,000h,018h,018h,000h,000h
-19FF  00 18 18 00 18 18 30 00  	db 000h,018h,018h,000h,018h,018h,030h,000h
-1A07  0C 18 30 60 30 18 0C 00  	db 00Ch,018h,030h,060h,030h,018h,00Ch,000h
-1A0F  00 00 7E 00 7E 00 00 00  	db 000h,000h,07Eh,000h,07Eh,000h,000h,000h
-1A17  30 18 0C 06 0C 18 30 00  	db 030h,018h,00Ch,006h,00Ch,018h,030h,000h
-1A1F  3C 66 06 0C 18 00 18 00  	db 03Ch,066h,006h,00Ch,018h,000h,018h,000h
-1A27  3C 66 6E 6E 60 62 3C 00  	db 03Ch,066h,06Eh,06Eh,060h,062h,03Ch,000h
-1A2F  18 3C 66 66 7E 66 66 00  	db 018h,03Ch,066h,066h,07Eh,066h,066h,000h
-1A37  7C 66 66 7C 66 66 7C 00  	db 07Ch,066h,066h,07Ch,066h,066h,07Ch,000h
-1A3F  3C 66 60 60 60 66 3C 00  	db 03Ch,066h,060h,060h,060h,066h,03Ch,000h
-1A47  78 6C 66 66 66 6C 78 00  	db 078h,06Ch,066h,066h,066h,06Ch,078h,000h
-1A4F  7E 60 60 7C 60 60 7E 00  	db 07Eh,060h,060h,07Ch,060h,060h,07Eh,000h
-1A57  7E 60 60 7C 60 60 60 00  	db 07Eh,060h,060h,07Ch,060h,060h,060h,000h
-1A5F  3E 60 60 6E 66 66 3E 00  	db 03Eh,060h,060h,06Eh,066h,066h,03Eh,000h
-1A67  66 66 66 7E 66 66 66 00  	db 066h,066h,066h,07Eh,066h,066h,066h,000h
-1A6F  7E 18 18 18 18 18 7E 00  	db 07Eh,018h,018h,018h,018h,018h,07Eh,000h
-1A77  06 06 06 06 06 66 3C 00  	db 006h,006h,006h,006h,006h,066h,03Ch,000h
-1A7F  66 6C 78 70 78 6C 66 00  	db 066h,06Ch,078h,070h,078h,06Ch,066h,000h
-1A87  60 60 60 60 60 60 7E 00  	db 060h,060h,060h,060h,060h,060h,07Eh,000h
-1A8F  C6 EE FE D6 C6 C6 C6 00  	db 0C6h,0EEh,0FEh,0D6h,0C6h,0C6h,0C6h,000h
-1A97  66 76 7E 7E 6E 66 66 00  	db 066h,076h,07Eh,07Eh,06Eh,066h,066h,000h
-1A9F  3C 66 66 66 66 66 3C 00  	db 03Ch,066h,066h,066h,066h,066h,03Ch,000h
-1AA7  7C 66 66 7C 60 60 60 00  	db 07Ch,066h,066h,07Ch,060h,060h,060h,000h
-1AAF  3C 66 66 66 6E 6C 36 00  	db 03Ch,066h,066h,066h,06Eh,06Ch,036h,000h
-1AB7  7C 66 66 7C 78 6C 66 00  	db 07Ch,066h,066h,07Ch,078h,06Ch,066h,000h
-1ABF  3C 66 60 3C 06 66 3C 00  	db 03Ch,066h,060h,03Ch,006h,066h,03Ch,000h
-1AC7  7E 18 18 18 18 18 18 00  	db 07Eh,018h,018h,018h,018h,018h,018h,000h
-1ACF  66 66 66 66 66 66 3C 00  	db 066h,066h,066h,066h,066h,066h,03Ch,000h
-1AD7  66 66 66 66 66 3C 18 00  	db 066h,066h,066h,066h,066h,03Ch,018h,000h
-1ADF  C6 C6 C6 D6 FE EE C6 00  	db 0C6h,0C6h,0C6h,0D6h,0FEh,0EEh,0C6h,000h
-1AE7  66 66 3C 18 3C 66 66 00  	db 066h,066h,03Ch,018h,03Ch,066h,066h,000h
-1AEF  66 66 66 3C 18 18 18 00  	db 066h,066h,066h,03Ch,018h,018h,018h,000h
-1AF7  7E 06 0C 18 30 60 7E 00  	db 07Eh,006h,00Ch,018h,030h,060h,07Eh,000h
-1AFF  3C 30 30 30 30 30 3C 00  	db 03Ch,030h,030h,030h,030h,030h,03Ch,000h
-1B07  40 60 30 18 0C 06 02 00  	db 040h,060h,030h,018h,00Ch,006h,002h,000h
-1B0F  3C 0C 0C 0C 0C 0C 3C 00  	db 03Ch,00Ch,00Ch,00Ch,00Ch,00Ch,03Ch,000h
-1B17  10 38 6C C6 00 00 00 00  	db 010h,038h,06Ch,0C6h,000h,000h,000h,000h
-1B1F  00 00 00 00 00 00 00 FF  	db 000h,000h,000h,000h,000h,000h,000h,0FFh
-1B27  30 18 08 00 00 00 00 00  	db 030h,018h,008h,000h,000h,000h,000h,000h
-1B2F  00 00 3C 06 3E 66 3E 00  	db 000h,000h,03Ch,006h,03Eh,066h,03Eh,000h
-1B37  60 60 7C 66 66 66 7C 00  	db 060h,060h,07Ch,066h,066h,066h,07Ch,000h
-1B3F  00 00 3C 60 60 60 3C 00  	db 000h,000h,03Ch,060h,060h,060h,03Ch,000h
-1B47  06 06 3E 66 66 66 3E 00  	db 006h,006h,03Eh,066h,066h,066h,03Eh,000h
-1B4F  00 00 3C 66 7E 60 3C 00  	db 000h,000h,03Ch,066h,07Eh,060h,03Ch,000h
-1B57  1C 30 7C 30 30 30 30 00  	db 01Ch,030h,07Ch,030h,030h,030h,030h,000h
-1B5F  00 00 3E 66 66 3E 06 3C  	db 000h,000h,03Eh,066h,066h,03Eh,006h,03Ch
-1B67  60 60 7C 66 66 66 66 00  	db 060h,060h,07Ch,066h,066h,066h,066h,000h
-1B6F  18 00 38 18 18 18 3C 00  	db 018h,000h,038h,018h,018h,018h,03Ch,000h
-1B77  0C 00 1C 0C 0C 0C 6C 38  	db 00Ch,000h,01Ch,00Ch,00Ch,00Ch,06Ch,038h
-1B7F  60 60 66 6C 78 6C 66 00  	db 060h,060h,066h,06Ch,078h,06Ch,066h,000h
-1B87  38 18 18 18 18 18 3C 00  	db 038h,018h,018h,018h,018h,018h,03Ch,000h
-1B8F  00 00 D8 FE D6 D6 C6 00  	db 000h,000h,0D8h,0FEh,0D6h,0D6h,0C6h,000h
-1B97  00 00 7C 66 66 66 66 00  	db 000h,000h,07Ch,066h,066h,066h,066h,000h
-1B9F  00 00 3C 66 66 66 3C 00  	db 000h,000h,03Ch,066h,066h,066h,03Ch,000h
-1BA7  00 00 7C 66 66 7C 60 60  	db 000h,000h,07Ch,066h,066h,07Ch,060h,060h
-1BAF  00 00 3E 66 66 3E 06 06  	db 000h,000h,03Eh,066h,066h,03Eh,006h,006h
-1BB7  00 00 7C 66 60 60 60 00  	db 000h,000h,07Ch,066h,060h,060h,060h,000h
-1BBF  00 00 3E 60 3C 06 7C 00  	db 000h,000h,03Eh,060h,03Ch,006h,07Ch,000h
-1BC7  30 30 7C 30 30 30 1C 00  	db 030h,030h,07Ch,030h,030h,030h,01Ch,000h
-1BCF  00 00 66 66 66 66 3E 00  	db 000h,000h,066h,066h,066h,066h,03Eh,000h
-1BD7  00 00 66 66 66 3C 18 00  	db 000h,000h,066h,066h,066h,03Ch,018h,000h
-1BDF  00 00 C6 D6 D6 FE 6C 00  	db 000h,000h,0C6h,0D6h,0D6h,0FEh,06Ch,000h
-1BE7  00 00 66 3C 18 3C 66 00  	db 000h,000h,066h,03Ch,018h,03Ch,066h,000h
-1BEF  00 00 66 66 66 3E 06 3C  	db 000h,000h,066h,066h,066h,03Eh,006h,03Ch
-1BF7  00 00 7E 0C 18 30 7E 00  	db 000h,000h,07Eh,00Ch,018h,030h,07Eh,000h
-1BFF  0E 18 18 70 18 18 0E 00  	db 00Eh,018h,018h,070h,018h,018h,00Eh,000h
-1C07  18 18 18 18 18 18 18 00  	db 018h,018h,018h,018h,018h,018h,018h,000h
+190F  60 60 60 60 60 60 60 00  	db 060h,060h,060h,060h,060h,060h,060h,000h
+1917  3C 42 99 A1 A1 99 42 3C  	db 03Ch,042h,099h,0A1h,0A1h,099h,042h,03Ch
+191F  F8 20 20 20 20 00 00 00  	db 0F8h,020h,020h,020h,020h,000h,000h,000h
+1927  88 D8 A8 88 88 00 00 00  	db 088h,0D8h,0A8h,088h,088h,000h,000h,000h
+192F  00 00 00 00 00 00 00 00  	db 000h,000h,000h,000h,000h,000h,000h,000h
+1937  18 18 18 18 18 00 18 00  	db 018h,018h,018h,018h,018h,000h,018h,000h
+193F  6C 6C 48 00 00 00 00 00  	db 06Ch,06Ch,048h,000h,000h,000h,000h,000h
+1947  6C 6C FE 6C FE 6C 6C 00  	db 06Ch,06Ch,0FEh,06Ch,0FEh,06Ch,06Ch,000h
+194F  10 7E D0 7C 16 FC 10 00  	db 010h,07Eh,0D0h,07Ch,016h,0FCh,010h,000h
+1957  C6 CC 18 30 60 CC 8C 00  	db 0C6h,0CCh,018h,030h,060h,0CCh,08Ch,000h
+195F  70 D8 70 76 DC CC 76 00  	db 070h,0D8h,070h,076h,0DCh,0CCh,076h,000h
+1967  18 18 30 00 00 00 00 00  	db 018h,018h,030h,000h,000h,000h,000h,000h
+196F  0C 18 30 30 30 18 0C 00  	db 00Ch,018h,030h,030h,030h,018h,00Ch,000h
+1977  30 18 0C 0C 0C 18 30 00  	db 030h,018h,00Ch,00Ch,00Ch,018h,030h,000h
+197F  00 6C 38 FE 38 6C 00 00  	db 000h,06Ch,038h,0FEh,038h,06Ch,000h,000h
+1987  00 18 18 7E 18 18 00 00  	db 000h,018h,018h,07Eh,018h,018h,000h,000h
+198F  00 00 00 00 00 18 18 30  	db 000h,000h,000h,000h,000h,018h,018h,030h
+1997  00 00 00 7E 00 00 00 00  	db 000h,000h,000h,07Eh,000h,000h,000h,000h
+199F  00 00 00 00 00 18 18 00  	db 000h,000h,000h,000h,000h,018h,018h,000h
+19A7  02 06 0C 18 30 60 40 00  	db 002h,006h,00Ch,018h,030h,060h,040h,000h
+19AF  3C 66 6E 7E 76 66 3C 00  	db 03Ch,066h,06Eh,07Eh,076h,066h,03Ch,000h
+19B7  18 38 18 18 18 18 7E 00  	db 018h,038h,018h,018h,018h,018h,07Eh,000h
+19BF  3C 66 06 0C 30 60 7E 00  	db 03Ch,066h,006h,00Ch,030h,060h,07Eh,000h
+19C7  7E 0C 18 0C 06 66 3C 00  	db 07Eh,00Ch,018h,00Ch,006h,066h,03Ch,000h
+19CF  0C 1C 3C 6C 7E 0C 0C 00  	db 00Ch,01Ch,03Ch,06Ch,07Eh,00Ch,00Ch,000h
+19D7  7E 60 7C 06 06 66 3C 00  	db 07Eh,060h,07Ch,006h,006h,066h,03Ch,000h
+19DF  1C 30 60 7C 66 66 3C 00  	db 01Ch,030h,060h,07Ch,066h,066h,03Ch,000h
+19E7  7E 06 0C 18 30 30 30 00  	db 07Eh,006h,00Ch,018h,030h,030h,030h,000h
+19EF  3C 66 66 3C 66 66 3C 00  	db 03Ch,066h,066h,03Ch,066h,066h,03Ch,000h
+19F7  3C 66 66 3E 06 0C 38 00  	db 03Ch,066h,066h,03Eh,006h,00Ch,038h,000h
+19FF  00 18 18 00 18 18 00 00  	db 000h,018h,018h,000h,018h,018h,000h,000h
+1A07  00 18 18 00 18 18 30 00  	db 000h,018h,018h,000h,018h,018h,030h,000h
+1A0F  0C 18 30 60 30 18 0C 00  	db 00Ch,018h,030h,060h,030h,018h,00Ch,000h
+1A17  00 00 7E 00 7E 00 00 00  	db 000h,000h,07Eh,000h,07Eh,000h,000h,000h
+1A1F  30 18 0C 06 0C 18 30 00  	db 030h,018h,00Ch,006h,00Ch,018h,030h,000h
+1A27  3C 66 06 0C 18 00 18 00  	db 03Ch,066h,006h,00Ch,018h,000h,018h,000h
+1A2F  3C 66 6E 6E 60 62 3C 00  	db 03Ch,066h,06Eh,06Eh,060h,062h,03Ch,000h
+1A37  18 3C 66 66 7E 66 66 00  	db 018h,03Ch,066h,066h,07Eh,066h,066h,000h
+1A3F  7C 66 66 7C 66 66 7C 00  	db 07Ch,066h,066h,07Ch,066h,066h,07Ch,000h
+1A47  3C 66 60 60 60 66 3C 00  	db 03Ch,066h,060h,060h,060h,066h,03Ch,000h
+1A4F  78 6C 66 66 66 6C 78 00  	db 078h,06Ch,066h,066h,066h,06Ch,078h,000h
+1A57  7E 60 60 7C 60 60 7E 00  	db 07Eh,060h,060h,07Ch,060h,060h,07Eh,000h
+1A5F  7E 60 60 7C 60 60 60 00  	db 07Eh,060h,060h,07Ch,060h,060h,060h,000h
+1A67  3E 60 60 6E 66 66 3E 00  	db 03Eh,060h,060h,06Eh,066h,066h,03Eh,000h
+1A6F  66 66 66 7E 66 66 66 00  	db 066h,066h,066h,07Eh,066h,066h,066h,000h
+1A77  7E 18 18 18 18 18 7E 00  	db 07Eh,018h,018h,018h,018h,018h,07Eh,000h
+1A7F  06 06 06 06 06 66 3C 00  	db 006h,006h,006h,006h,006h,066h,03Ch,000h
+1A87  66 6C 78 70 78 6C 66 00  	db 066h,06Ch,078h,070h,078h,06Ch,066h,000h
+1A8F  60 60 60 60 60 60 7E 00  	db 060h,060h,060h,060h,060h,060h,07Eh,000h
+1A97  C6 EE FE D6 C6 C6 C6 00  	db 0C6h,0EEh,0FEh,0D6h,0C6h,0C6h,0C6h,000h
+1A9F  66 76 7E 7E 6E 66 66 00  	db 066h,076h,07Eh,07Eh,06Eh,066h,066h,000h
+1AA7  3C 66 66 66 66 66 3C 00  	db 03Ch,066h,066h,066h,066h,066h,03Ch,000h
+1AAF  7C 66 66 7C 60 60 60 00  	db 07Ch,066h,066h,07Ch,060h,060h,060h,000h
+1AB7  3C 66 66 66 6E 6C 36 00  	db 03Ch,066h,066h,066h,06Eh,06Ch,036h,000h
+1ABF  7C 66 66 7C 78 6C 66 00  	db 07Ch,066h,066h,07Ch,078h,06Ch,066h,000h
+1AC7  3C 66 60 3C 06 66 3C 00  	db 03Ch,066h,060h,03Ch,006h,066h,03Ch,000h
+1ACF  7E 18 18 18 18 18 18 00  	db 07Eh,018h,018h,018h,018h,018h,018h,000h
+1AD7  66 66 66 66 66 66 3C 00  	db 066h,066h,066h,066h,066h,066h,03Ch,000h
+1ADF  66 66 66 66 66 3C 18 00  	db 066h,066h,066h,066h,066h,03Ch,018h,000h
+1AE7  C6 C6 C6 D6 FE EE C6 00  	db 0C6h,0C6h,0C6h,0D6h,0FEh,0EEh,0C6h,000h
+1AEF  66 66 3C 18 3C 66 66 00  	db 066h,066h,03Ch,018h,03Ch,066h,066h,000h
+1AF7  66 66 66 3C 18 18 18 00  	db 066h,066h,066h,03Ch,018h,018h,018h,000h
+1AFF  7E 06 0C 18 30 60 7E 00  	db 07Eh,006h,00Ch,018h,030h,060h,07Eh,000h
+1B07  3C 30 30 30 30 30 3C 00  	db 03Ch,030h,030h,030h,030h,030h,03Ch,000h
+1B0F  40 60 30 18 0C 06 02 00  	db 040h,060h,030h,018h,00Ch,006h,002h,000h
+1B17  3C 0C 0C 0C 0C 0C 3C 00  	db 03Ch,00Ch,00Ch,00Ch,00Ch,00Ch,03Ch,000h
+1B1F  10 38 6C C6 00 00 00 00  	db 010h,038h,06Ch,0C6h,000h,000h,000h,000h
+1B27  00 00 00 00 00 00 00 FF  	db 000h,000h,000h,000h,000h,000h,000h,0FFh
+1B2F  30 18 08 00 00 00 00 00  	db 030h,018h,008h,000h,000h,000h,000h,000h
+1B37  00 00 3C 06 3E 66 3E 00  	db 000h,000h,03Ch,006h,03Eh,066h,03Eh,000h
+1B3F  60 60 7C 66 66 66 7C 00  	db 060h,060h,07Ch,066h,066h,066h,07Ch,000h
+1B47  00 00 3C 60 60 60 3C 00  	db 000h,000h,03Ch,060h,060h,060h,03Ch,000h
+1B4F  06 06 3E 66 66 66 3E 00  	db 006h,006h,03Eh,066h,066h,066h,03Eh,000h
+1B57  00 00 3C 66 7E 60 3C 00  	db 000h,000h,03Ch,066h,07Eh,060h,03Ch,000h
+1B5F  1C 30 7C 30 30 30 30 00  	db 01Ch,030h,07Ch,030h,030h,030h,030h,000h
+1B67  00 00 3E 66 66 3E 06 3C  	db 000h,000h,03Eh,066h,066h,03Eh,006h,03Ch
+1B6F  60 60 7C 66 66 66 66 00  	db 060h,060h,07Ch,066h,066h,066h,066h,000h
+1B77  18 00 38 18 18 18 3C 00  	db 018h,000h,038h,018h,018h,018h,03Ch,000h
+1B7F  0C 00 1C 0C 0C 0C 6C 38  	db 00Ch,000h,01Ch,00Ch,00Ch,00Ch,06Ch,038h
+1B87  60 60 66 6C 78 6C 66 00  	db 060h,060h,066h,06Ch,078h,06Ch,066h,000h
+1B8F  38 18 18 18 18 18 3C 00  	db 038h,018h,018h,018h,018h,018h,03Ch,000h
+1B97  00 00 D8 FE D6 D6 C6 00  	db 000h,000h,0D8h,0FEh,0D6h,0D6h,0C6h,000h
+1B9F  00 00 7C 66 66 66 66 00  	db 000h,000h,07Ch,066h,066h,066h,066h,000h
+1BA7  00 00 3C 66 66 66 3C 00  	db 000h,000h,03Ch,066h,066h,066h,03Ch,000h
+1BAF  00 00 7C 66 66 7C 60 60  	db 000h,000h,07Ch,066h,066h,07Ch,060h,060h
+1BB7  00 00 3E 66 66 3E 06 06  	db 000h,000h,03Eh,066h,066h,03Eh,006h,006h
+1BBF  00 00 7C 66 60 60 60 00  	db 000h,000h,07Ch,066h,060h,060h,060h,000h
+1BC7  00 00 3E 60 3C 06 7C 00  	db 000h,000h,03Eh,060h,03Ch,006h,07Ch,000h
+1BCF  30 30 7C 30 30 30 1C 00  	db 030h,030h,07Ch,030h,030h,030h,01Ch,000h
+1BD7  00 00 66 66 66 66 3E 00  	db 000h,000h,066h,066h,066h,066h,03Eh,000h
+1BDF  00 00 66 66 66 3C 18 00  	db 000h,000h,066h,066h,066h,03Ch,018h,000h
+1BE7  00 00 C6 D6 D6 FE 6C 00  	db 000h,000h,0C6h,0D6h,0D6h,0FEh,06Ch,000h
+1BEF  00 00 66 3C 18 3C 66 00  	db 000h,000h,066h,03Ch,018h,03Ch,066h,000h
+1BF7  00 00 66 66 66 3E 06 3C  	db 000h,000h,066h,066h,066h,03Eh,006h,03Ch
+1BFF  00 00 7E 0C 18 30 7E 00  	db 000h,000h,07Eh,00Ch,018h,030h,07Eh,000h
+1C07  0E 18 18 70 18 18 0E 00  	db 00Eh,018h,018h,070h,018h,018h,00Eh,000h
+1C0F  18 18 18 18 18 18 18 00  	db 018h,018h,018h,018h,018h,018h,018h,000h
 1D42  D3 BF                    VDP_OUT_CTRL:   out (VDP_CTRL),a
 1D44  C9                                       ret
 1D45  00                                       nop
@@ -3111,12 +3114,12 @@
 1E8C  15 38 20 3D 20 53 4B 49          db 21,"8 = SKILL 4/TWO PLAYERS",0
 1EA5  FF                               db 0FFh
 1F61  C3 48 0C                 PLAY_SONGS:             jp PLAY_SONGS_IMPL
-1F64  C3 72 14                 ACTIVATEP_E:            jp ACTIVATEP
-1F67  C3 86 14                 PUTOBJP_E:              jp PUTOBJP
-1F6A  C3 D9 15                 REFLECT_VERTICAL:       jp REFLECT_VERTICAL_SAFE
-1F6D  C3 E2 15                 REFLECT_HORIZONTAL:     jp REFLECT_HORIZONTAL_SAFE
-1F70  C3 EB 15                 ROTATE_90:              jp ROTATE_90_SAFE
-1F73  C3 F4 15                 ENLARGE:                jp ENLARGE_SAFE
+1F64  C3 7A 14                 ACTIVATEP_E:            jp ACTIVATEP
+1F67  C3 8E 14                 PUTOBJP_E:              jp PUTOBJP
+1F6A  C3 E1 15                 REFLECT_VERTICAL:       jp REFLECT_VERTICAL_SAFE
+1F6D  C3 EA 15                 REFLECT_HORIZONTAL:     jp REFLECT_HORIZONTAL_SAFE
+1F70  C3 F3 15                 ROTATE_90:              jp ROTATE_90_SAFE
+1F73  C3 FC 15                 ENLARGE:                jp ENLARGE_SAFE
 1F76  C3 3A 07                 CONTROLLER_SCAN:        jp CONTROLLER_SCAN_IMPL
 1F79  C3 69 07                 DECODER:                jp DECODER_IMPL
 1F7C  C3 DF 06                 GAME_OPT:               jp GAME_OPT_IMPL
@@ -3124,21 +3127,21 @@
 1F82  C3 AB 04                 FILL_VRAM:              jp FILL_VRAM_IMPL
 1F85  C3 92 06                 MODE_1:                 jp MODE_1_IMPL
 1F88  C3 BB 07                 UPDATE_SPINNER:         jp UPDATE_SPINNER_IMPL
-1F8B  C3 9C 14                 INIT_TABLEP_E:          jp INIT_TABLEP
-1F8E  C3 AB 14                 GET_VRAMP_E:            jp GET_VRAMP
-1F91  C3 BC 14                 PUT_VRAMP_E:            jp PUT_VRAMP
-1F94  C3 DC 14                 INIT_SPR_ORDERP_E:      jp INIT_SPR_ORDERP
-1F97  C3 E8 14                 WR_SPR_NM_TBLP_E:       jp WR_SPR_NM_TBLP
-1F9A  C3 F4 14                 INIT_TIMERP_E:          jp INIT_TIMERP
-1F9D  C3 04 15                 FREE_SIGNALP_E:         jp FREE_SIGNALP
-1FA0  C3 10 15                 REQUEST_SIGNALP_E:      jp REQUEST_SIGNALP
-1FA3  C3 23 15                 TEST_SIGNALP_E:         jp TEST_SIGNALP
-1FA6  C3 33 15                 WRITE_REGISTERP_E:      jp WRITE_REGISTERP
-1FA9  C3 41 15                 WRITE_VRAMP_E:          jp WRITE_VRAMP
-1FAC  C3 4D 15                 READ_VRAMP_E:           jp READ_VRAMP
-1FAF  C3 65 15                 INIT_WRITERP_E:         jp INIT_WRITERP
-1FB2  C3 74 15                 SOUND_INITP_E:          jp SOUND_INITP
-1FB5  C3 84 15                 PLAY_ITP_E:             jp PLAY_ITP
+1F8B  C3 A4 14                 INIT_TABLEP_E:          jp INIT_TABLEP
+1F8E  C3 B3 14                 GET_VRAMP_E:            jp GET_VRAMP
+1F91  C3 C4 14                 PUT_VRAMP_E:            jp PUT_VRAMP
+1F94  C3 E4 14                 INIT_SPR_ORDERP_E:      jp INIT_SPR_ORDERP
+1F97  C3 F0 14                 WR_SPR_NM_TBLP_E:       jp WR_SPR_NM_TBLP
+1F9A  C3 FC 14                 INIT_TIMERP_E:          jp INIT_TIMERP
+1F9D  C3 0C 15                 FREE_SIGNALP_E:         jp FREE_SIGNALP
+1FA0  C3 18 15                 REQUEST_SIGNALP_E:      jp REQUEST_SIGNALP
+1FA3  C3 2B 15                 TEST_SIGNALP_E:         jp TEST_SIGNALP
+1FA6  C3 3B 15                 WRITE_REGISTERP_E:      jp WRITE_REGISTERP
+1FA9  C3 49 15                 WRITE_VRAMP_E:          jp WRITE_VRAMP
+1FAC  C3 55 15                 READ_VRAMP_E:           jp READ_VRAMP
+1FAF  C3 6D 15                 INIT_WRITERP_E:         jp INIT_WRITERP
+1FB2  C3 7C 15                 SOUND_INITP_E:          jp SOUND_INITP
+1FB5  C3 8C 15                 PLAY_ITP_E:             jp PLAY_ITP
 1FB8  C3 E2 04                 INIT_TABLE:             jp INIT_TABLE_IMPL
 1FBB  C3 C8 05                 GET_VRAM:               jp GET_VRAM_IMPL
 1FBE  C3 AA 05                 PUT_VRAM:               jp PUT_VRAM_IMPL
@@ -3155,11 +3158,11 @@
 1FDF  C3 8B 04                 WRITE_VRAM:             jp WRITE_VRAM_IMPL
 1FE2  C3 9B 04                 READ_VRAM:              jp READ_VRAM_IMPL
 1FE5  C3 E7 05                 INIT_WRITER:            jp INIT_WRITER_IMPL
-1FE8  C3 FD 15                 WRITER:                 jp WRITER_SAFE
+1FE8  C3 05 16                 WRITER:                 jp WRITER_SAFE
 1FEB  C3 DB 07                 POLLER:                 jp POLLER_IMPL
 1FEE  C3 F9 09                 SOUND_INIT:             jp SOUND_INIT_IMPL
-1FF1  C3 06 16                 PLAY_IT:                jp PLAY_IT_SAFE
-1FF4  C3 0F 16                 SOUND_MAN:              jp SOUND_MAN_SAFE
-1FF7  C3 18 16                 ACTIVATE:               jp ACTIVATE_SAFE
-1FFA  C3 21 16                 PUTOBJ:                 jp PUTOBJ_SAFE
+1FF1  C3 0E 16                 PLAY_IT:                jp PLAY_IT_SAFE
+1FF4  C3 17 16                 SOUND_MAN:              jp SOUND_MAN_SAFE
+1FF7  C3 20 16                 ACTIVATE:               jp ACTIVATE_SAFE
+1FFA  C3 29 16                 PUTOBJ:                 jp PUTOBJ_SAFE
 1FFD  C3 3B 00                 RAND_GEN:               jp RAND_GEN_IMPL
