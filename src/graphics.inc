@@ -200,29 +200,6 @@ PUTOBJ_NOW:
         jp z,PO_SPRITE
         jp PO_COMPLEX
 
-GET_STATUS:                         ; IX = obj -> A frame, DE x, BC y
-        ld l,(ix+2)
-        ld h,(ix+3)
-        ld a,(hl)
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
-        ret
-
-ASR3:                               ; HL = HL >> 3 (signed)
-        sra h
-        rr l
-        sra h
-        rr l
-        sra h
-        rr l
-        ret
-
 ; PX_TO_PTRN_POS: HL = signed pixel position -> A = HL / 8, clamped to
 ; -128..127
 PX_TO_PTRN_POS:
@@ -250,25 +227,6 @@ PP_NEG: ld a,l
 
 ; OSB_GET / OSB_PUT: one byte of an OLD_SCREEN (or frame) that may live in
 ; CPU memory (address >= 7000h) or in VRAM (address < 4000h)
-OSB_GET:                            ; HL -> A
-        ld a,h
-        cp 70h
-        jr c,VPEEK
-        ld a,(hl)
-        ret
-OSB_PUT:                            ; HL, A
-        push bc
-        ld c,a
-        ld a,h
-        cp 70h
-        jr c,OSP_V
-        ld (hl),c
-        pop bc
-        ret
-OSP_V:  call VPOKE
-        pop bc
-        ret
-
 VPEEK:      ; HL = VRAM address -> A
         ld a,l
         out (VDP_CTRL),a
@@ -292,20 +250,23 @@ VPOKE:      ; HL = VRAM address, C = value
         ret
 
 NAME_ADDR:  ; D = row, E = column (both on screen) -> HL = VRAM address
-        ld l,d
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
+        ld a,d                      ; 32 * row: rotate right 3 gives the
+        rrca                        ; high byte in bits 0-4 and the low
+        rrca                        ; byte in bits 5-7
+        rrca
+        ld l,a
+        and 1Fh
+        ld h,a
         ld a,l
+        and 0E0h
         add a,e
         ld l,a
-        push de
-        ld de,(PATTERNNAMETBL)
-        add hl,de
-        pop de
+        ld a,(PATTERNNAMETBL)
+        add a,l
+        ld l,a
+        ld a,(PATTERNNAMETBL+1)
+        adc a,h
+        ld h,a
         ret
 
 ; FRAME_XFER: copy a block of names between the screen and memory,
@@ -313,66 +274,119 @@ NAME_ADDR:  ; D = row, E = column (both on screen) -> HL = VRAM address
 ;   HL = names (RAM/ROM/VRAM), D = row, E = column (signed),
 ;   B = Y extent, C = X extent, A = 0 memory -> screen, 1 screen -> memory
 ;   (when reading, off-screen cells are stored as 0)
+; Each row's visible run is found once and copied in one stream with one
+; VDP address set-up.  (Setting the address for every cell made big
+; objects take more than a frame: Carnival at skill 4 dropped frames.)
 FRAME_XFER:
-        push af                     ; frame: +5 mode
-        push de                     ; +2 column
-        push bc                     ; +0 X extent, +1 Y extent
+        push af                     ; iy+7 mode, iy+6 current row
+        push de                     ; iy+5 row, iy+4 column
+        push bc                     ; iy+2/3 saved extents
+        push bc                     ; iy+0 X extent, iy+1 rows left
         push iy
         ld iy,2
         add iy,sp
-        ld (iy+4),d                 ; +4 = current row (in the saved F slot)
+        ld (iy+6),d
         ld a,b
         or a
         jr z,FX_DONE
-FX_ROW: ld e,(iy+2)
-        ld c,(iy+0)
-        ld a,c
+FX_ROW: ld b,(iy+0)                 ; B = cells left in this row
+        ld a,b
         or a
         jr z,FX_NR
-FX_CELL:
-        push bc
-        ld d,(iy+4)
-        ld a,e
-        cp 32
-        jr nc,FX_OFF
-        ld a,d
+        ld a,(iy+6)
         cp 24
-        jr nc,FX_OFF
+        jr nc,FX_SKIP               ; row off the screen
+        ld e,(iy+4)
+FX_LEAD:
+        bit 7,e                     ; cells left of column 0
+        jr z,FX_VIS
+        call FX_OFF1
+        inc e
+        djnz FX_LEAD
+        jr FX_NR
+FX_VIS: ld a,32
+        sub e
+        jr c,FX_SKIP                ; starts right of the screen
+        jr z,FX_SKIP
+        cp b
+        jr c,FX_RUN                 ; A = visible cells
+        ld a,b
+FX_RUN: ld c,a
+        ld a,b
+        sub c
+        push af                     ; cells after the visible run
+        ld b,c
+        ld d,(iy+6)
         push hl
         call NAME_ADDR
-        ld a,(iy+5)
-        or a
-        jr nz,FX_RD
-        ex (sp),hl
-        call OSB_GET
-        ex (sp),hl
-        ld c,a
-        call VPOKE
-        jr FX_NX
-FX_RD:  call VPEEK
+        ex de,hl                    ; DE = screen address
         pop hl
-        push hl
-        call OSB_PUT
-FX_NX:  pop hl
-        jr FX_NEXT
-FX_OFF: ld a,(iy+5)
-        or a
-        jr z,FX_NEXT
-        xor a
-        call OSB_PUT
-FX_NEXT:
+        ld a,h
+        cp 70h
+        jr c,FX_SLOW                ; names kept in VRAM: cell by cell
+        ld a,e
+        out (VDP_CTRL),a
+        ld a,d
+        and 3Fh
+        bit 0,(iy+7)
+        jr nz,FX_RD
+        or 40h
+        out (VDP_CTRL),a
+FX_W:   ld a,(hl)
+        out (VDP_DATA),a
         inc hl
-        inc e
-        pop bc
-        dec c
-        jr nz,FX_CELL
-FX_NR:  inc (iy+4)
-        djnz FX_ROW
+        djnz FX_W
+        jr FX_TAIL
+FX_RD:  out (VDP_CTRL),a
+        ex (sp),hl                  ; give the VDP time to fetch the first byte
+        ex (sp),hl
+FX_R:   in a,(VDP_DATA)
+        ld (hl),a
+        inc hl
+        djnz FX_R
+FX_TAIL:
+        pop af
+        ld b,a
+        or a
+        jr z,FX_NR
+FX_SKIP:                            ; B cells off the screen
+        call FX_OFF1
+        djnz FX_SKIP
+FX_NR:  inc (iy+6)
+        dec (iy+1)
+        jr nz,FX_ROW
 FX_DONE:
         pop iy
         pop bc
+        pop bc
         pop de
         pop af
+        ret
+
+FX_SLOW:                            ; B cells, HL = names in VRAM, DE = screen
+        bit 0,(iy+7)
+        jr nz,FX_SR
+        call OSB_GET
+        ex de,hl
+        ld c,a
+        call VPOKE
+        ex de,hl
+        jr FX_SN
+FX_SR:  ex de,hl
+        call VPEEK
+        ex de,hl
+        call OSB_PUT
+FX_SN:  inc de
+        inc hl
+        djnz FX_SLOW
+        jr FX_TAIL
+
+FX_OFF1:                            ; one off-screen cell: skip, or store 0
+        bit 0,(iy+7)
+        jr z,FX_O2
+        xor a
+        call OSB_PUT
+FX_O2:  inc hl
         ret
 
 ; PUT_FRAME: HL = names, D = Y_PAT_POS, E = X_PAT_POS, B = Y_EXTENT,
@@ -385,22 +399,6 @@ PUT_FRAME:
 GET_BKGRND:
         ld a,1
         jp FRAME_XFER
-
-; CALC_OFFSET: D = Y_PAT_POS, E = X_PAT_POS -> DE = 32 * Y + X
-CALC_OFFSET:
-        push hl
-        ld l,d
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld d,0
-        add hl,de
-        ex de,hl
-        pop hl
-        ret
 
 OLD_SAVE:   ; HL = OLD_SCREEN, D row, E column, B Y extent, C X extent
         bit 7,h                     ; 8000h and above: no OLD_SCREEN
@@ -455,6 +453,7 @@ OBJ_POS:    ; IX = object -> D = row, E = column, A = frame
         pop af
         ret
 
+
 ; -------- semi-mobile: a block of names, background saved in OLD_SCREEN
 PO_SEMI:
         ld l,(ix+4)
@@ -489,7 +488,10 @@ PO_SPRITE:
         push hl                     ; graphics
         ld a,c
         neg
-        ld (OSPR_B),a               ; -size
+        ld b,a
+        ld c,0
+        push bc
+        pop iy                      ; IY high byte = -size
         call GET_STATUS
         pop hl
         push de                     ; x
@@ -519,7 +521,8 @@ PO_SPRITE:
         jr z,PS_Y1
         inc a
         jr nz,PS_HIDE
-        ld a,(OSPR_B)
+        push iy
+        pop af                      ; A = -size
         dec a
         cp l
         jr nc,PS_HIDE
@@ -534,7 +537,8 @@ PS_Y2:  ld e,l                      ; E = y
         jr z,PS_X2
         inc a
         jr nz,PS_HIDE2
-        ld a,(OSPR_B)
+        push iy
+        pop af                      ; A = -size
         dec a
         cp l
         jr nc,PS_HIDE2
@@ -560,14 +564,36 @@ PS_WRITE:
         add hl,sp
         ld e,(ix+4)
         ld d,0
-        ld iy,1
+        ld a,(MUX_SPRITES)
+        or a
+        jr nz,PS_MUX
+        ex de,hl                    ; straight to the sprite attribute table
+        add hl,hl
+        add hl,hl
+        ld a,(VRAM_ADDR_TABLE)
+        add a,l
+        out (VDP_CTRL),a
+        ld a,(VRAM_ADDR_TABLE+1)
+        adc a,h
+        and 3Fh
+        or 40h
+        out (VDP_CTRL),a
+        ex de,hl
+        ld b,4
+PS_W4:  ld a,(hl)                   ; 37 cycles a byte, as in WRITE_VRAM
+        out (VDP_DATA),a
+        inc hl
+        djnz PS_W4
+        pop de
+        pop bc
+        ret
+PS_MUX: ld iy,1                     ; multiplexed: the RAM copy
         xor a
         call PUT_VRAM_NOW
         pop de
         pop bc
         ret
 
-OSPR_B          equ 73BFh           ; scratch: sprite size bound
 
 ; -------- complex: OBJ_TYPE high nibble = number of components N.  For
 ; frame F, GRAPHICS+1+4F holds a pointer to N component frame numbers and
@@ -607,38 +633,45 @@ PO_COMPLEX:
         ld l,a                      ; HL = offset list
         push bc
 PC_F2:  pop bc
-        push ix
-        pop iy                      ; IY -> component pointers (at +4)
+        push iy
+        ld iy,2                     ; IY -> parent x (+0), y (+2), B (+5)
+        add iy,sp
 PC1:    push bc
         push de
         push hl
-        push iy
-        ld c,(iy+4)
-        ld b,(iy+5)
+        push ix
+        ld c,(ix+4)
+        ld b,(ix+5)
         push bc
         pop ix                      ; IX = component
         ld c,(ix+2)
         ld b,(ix+3)                 ; BC = component status
         ld a,(de)
         ld (bc),a                   ; frame
-        ld a,(hl)                   ; dx
+        inc bc
+        ld a,(hl)                   ; x = parent x + dx
+        add a,(iy+0)
+        ld (bc),a
+        inc bc
+        ld a,(iy+1)
+        adc a,0
+        ld (bc),a
+        inc bc
         inc hl
-        push hl
-        ld hl,10                    ; stack: dy ptr, iy, hl, de, bc, x, y, B
-        call PC_ADD
-        pop hl
-        ld a,(hl)                   ; dy
-        push hl
-        ld hl,12
-        call PC_ADD
-        ld hl,15
-        add hl,sp
-        ld b,(hl)                   ; parameter B
-        pop hl
+        ld a,(hl)                   ; y = parent y + dy
+        add a,(iy+2)
+        ld (bc),a
+        inc bc
+        ld a,(iy+3)
+        adc a,0
+        ld (bc),a
+        ld b,(iy+5)                 ; parameter B
+        push iy
         call PUTOBJ_NOW
         pop iy
-        inc iy
-        inc iy
+        pop ix
+        inc ix                      ; next component pointer
+        inc ix
         pop hl
         inc hl
         inc hl
@@ -646,29 +679,11 @@ PC1:    push bc
         inc de
         pop bc
         djnz PC1
+        pop iy
 PC_NONE0:
         pop de
         pop de
         pop bc
-        ret
-
-PC_ADD:  ; A = unsigned offset, HL = stack offset of the parent coordinate
-         ; (as seen by the caller); stores coordinate+offset at (BC+1)
-        inc hl
-        inc hl                      ; skip this routine's return address
-        add hl,sp
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld l,a
-        ld h,0
-        add hl,de
-        inc bc
-        ld a,l
-        ld (bc),a
-        inc bc
-        ld a,h
-        ld (bc),a
         ret
 
 ; -------- mobile: a 16x16 bitmap merged with the background in 3x3 cells.

@@ -172,6 +172,18 @@ cv = boot(CART_SKIP)
 n = frames_until_start(cv)
 check('55h AAh header skips the title screen', n is not None and n <= 2, n)
 
+# BurgerTime's name has a 00h byte after the copyright sign: it shows as a
+# blank, and the whole name and year still appear
+name = b'\x1d\x001982 MAKER/PRESENTS SOME GAME/1984'
+cart = bytearray(CART_SHOW)
+cart[0x24:0x24 + len(name)] = name
+cv = boot(bytes(cart))
+cv.run_frames(60)
+txt = cv.screen_text()
+check('title: unprintable bytes in the name show as blanks',
+      '@ 1982 MAKER' in txt and 'PRESENTS SOME GAME' in txt and '@1984' in txt
+      and 'TURN GAME OFF' not in txt, txt)
+
 cv = boot(None)
 cv.run_frames(120)
 check('no cartridge: message shown, nothing started', 'TURN GAME OFF' in cv.screen_text() and not started(cv))
@@ -365,8 +377,9 @@ w16(cv, 0x7100, 0x7140); w16(cv, 0x7102, 0x7180)
 w16(cv, 0x7104, 0x7160); w16(cv, 0x7106, 0x718A)
 # song 1 on tone channel 1: fixed note freq 0x1AB atn 2 len 3, rest 2, note freq 0x0FE atn 5 len 2, end
 poke(cv, 0x7140, [0x40, 0xAB, 0x21, 3,  0x40 | 0x20 | 2,  0x40, 0xFE, 0x50, 2,  0x50])
-# song 2 on noise: noise ctrl 5 atn 3 len 4, end
-poke(cv, 0x7160, [0x00, 0x35, 4, 0x10])
+# song 2 on noise: fixed noise note (header, unused byte, atn 3 | ctrl 5,
+# len 4), then a volume-swept noise note (no unused byte), end
+poke(cv, 0x7160, [0x00, 0x00, 0x35, 4,  0x02, 0x26, 1, 0x00, 0x00,  0x10])
 cv.call(E['SOUND_INIT'], dict(b=2, hl=0x7100))
 check('SOUND_INIT marks areas idle and ends the list', cv.m.memory[0x7180] == 0xFF and cv.m.memory[0x718A] == 0xFF and cv.m.memory[0x7194] == 0)
 cv2 = fresh()                                            # areas not all named by songs 1..B
@@ -388,6 +401,8 @@ for f in range(10):
 # tone channel 0 bytes: 80h|lo nibble, freq>>4, 90h|atn
 check('PLAY_SONGS outputs tone frequency and volume', frames[0][:3] == [0x8B, 0x1A, 0x92], [hex(x) for x in frames[0]])
 check('PLAY_SONGS outputs noise control once, then volume', 0xE5 in frames[0] and 0xF3 in frames[0] and 0xE5 not in frames[1])
+check('fixed noise note has an unused byte; a swept one does not (Jumpman Junior)',
+      0xE6 in frames[4] and 0xF2 in frames[4] and 0xE5 not in frames[4], [[hex(x) for x in fr] for fr in frames[3:6]])
 check('note lasts 3 frames then a rest (silent)', frames[2][:3] == [0x8B, 0x1A, 0x92] and frames[3][2] == 0x9F, [[hex(x) for x in fr] for fr in frames[:5]])
 check('second note after the rest', frames[5][:3] == [0x8E, 0x0F, 0x95], [hex(x) for x in frames[5]])
 check('song ends and channel goes quiet', cv.m.memory[0x7180] == 0xFF and frames[8][0] == 0x9F and cv.m.memory[0x718A] == 0xFF, [hex(x) for x in frames[8]])
@@ -428,14 +443,44 @@ check('effect note: area marked as song 62, start entry called',
       cv.m.memory[0x7180] == 0x7E and r16(cv, 0x7183) == 0x7143, (hex(cv.m.memory[0x7180]), hex(r16(cv, 0x7183))))
 cv.psg.clear()
 cv.call(E['PLAY_SONGS'])
-check('PLAY_SONGS leaves an effect channel alone', not any(v & 0xE0 == 0x80 or v & 0xF0 == 0x90 for _, v in cv.psg), [hex(v) for _, v in cv.psg])
+check('PLAY_SONGS outputs an effect area\'s +3/+4 like any other (Zaxxon engine)',
+      [v for _, v in cv.psg][:3] == [0x83, 0x14, 0x97], [hex(v) for _, v in cv.psg])
 for f in range(3):
     cv.call(E['SOUND_MAN'])
 check('per-frame entry (+7) runs each frame; LEAVE_EFFECT + 02EEh resume the song',
       cv.m.memory[0x7200] == 3 and cv.m.memory[0x7180] == 0x41 and cv.m.memory[0x7183] == 0x11,
       (cv.m.memory[0x7200], hex(cv.m.memory[0x7180]), hex(cv.m.memory[0x7183])))
+# Beamrider: effect header C5h (bit 2 with type bits set); the per-frame entry
+# builds notes in RAM, points (ix+1,2) at them and returns without LEAVE_EFFECT.
+poke(cv, 0x7240, [0xC9] * 7 +                            # start entry: ret
+                 [0x21, 0x60, 0x72,                      # +7: ld hl,7260h
+                  0xDD, 0x75, 0x01,                      # ld (ix+1),l
+                  0xDD, 0x74, 0x02,                      # ld (ix+2),h
+                  0xC9])                                 # ret
+poke(cv, 0x7260, [0x40, 0xF9, 0x53, 4, 0x10])           # tone 1: freq 3F9h atn 5 len 4, end
+poke(cv, 0x7140, [0xC5, 0x40, 0x72, 0x10])
+cv.call(E['PLAY_IT'], dict(bc=0x0100))
+eff = cv.m.memory[0x7180]
+cv.call(E['SOUND_MAN'])
+check('effect header C5h is an effect; notes it points to without LEAVE_EFFECT then play (Beamrider hum)',
+      eff == 0xFE and cv.m.memory[0x7180] == 0x41 and cv.m.memory[0x7183] == 0xF9 and cv.m.memory[0x7184] >> 4 == 5,
+      (hex(eff), bytes(cv.m.memory[0x7180:0x718A]).hex(' ')))
+# noise type 1 uses the tone layout: header, unused, atn|ctrl, len, sweep pair
+poke(cv, 0x7140, [0x01, 0x00, 0x84, 6, 0x00, 0x00,  0x10])
+cv.call(E['PLAY_IT'], dict(bc=0x0100))
+check('noise type 1 note: tone layout, white noise at volume 8 (Beamrider sector page)',
+      cv.m.memory[0x7180] == 0x01 and cv.m.memory[0x7184] == 0x84 and cv.m.memory[0x7185] == 6,
+      bytes(cv.m.memory[0x7180:0x718A]).hex(' '))
+# Frogger: the game points all four channels at its own areas and calls
+# PLAY_SONGS; an area whose first byte is FFh must be silent.
+poke(cv, 0x7300, [0xFF, 0, 0, 0x12, 0x03, 0, 0, 0, 0, 0])
+poke(cv, 0x7022, [0x00, 0x73] * 4)
+cv.psg.clear()
+cv.call(E['PLAY_SONGS'])
+check('PLAY_SONGS: an area marked FFh is silent on every channel (Frogger)',
+      [v for _, v in cv.psg] == [0x9F, 0xBF, 0xDF, 0xFF], [hex(v) for _, v in cv.psg])
 cv.call(E['TURN_OFF_SOUND'])
-check('TURN_OFF_SOUND', [v for _, v in cv.psg[-4:]] == [0x9F, 0xBF, 0xDF, 0xFF])
+check('TURN_OFF_SOUND',[v for _, v in cv.psg[-4:]] == [0x9F, 0xBF, 0xDF, 0xFF])
 
 # ================================================================= objects
 cv = fresh()
@@ -484,6 +529,13 @@ cv.call(E['PUTOBJ'], dict(ix=0x7008))
 nt = bytes(cv.vdp.vram[0x1800:0x1B00])
 check('moving it restores the old background', nt[32 + 2:32 + 5] == b'...' and nt[64 + 2:64 + 5] == b'...')
 check('PUTOBJ semi-mobile clips at the screen edges', nt[23 * 32:23 * 32 + 2] == b'C.' and nt.count(b'C') == 1 and nt.count(b'F') == 0)
+poke(cv, 0x7034, [0, 240, 0, 80, 0])                    # column 30: one cell off the right
+cv.call(E['PUTOBJ'], dict(ix=0x7008))
+nt = bytes(cv.vdp.vram[0x1800:0x1B00])
+check('semi-mobile clips at the right edge and saves 0 for off-screen cells',
+      nt[10 * 32 + 30:10 * 32 + 32] == b'AB' and nt[11 * 32 + 30:11 * 32 + 32] == b'DE'
+      and nt[11 * 32 + 32:11 * 32 + 33] != b'F'
+      and mem(cv, 0x7180, 10) == bytes([30, 10, 3, 2]) + b'..\x00..\x00', mem(cv, 0x7180, 10))
 # OLD_SCREEN kept in VRAM
 w16(cv, 0x700C, 0x3C00)
 cv.vdp.vram[0x3C00] = 0x80
@@ -624,6 +676,44 @@ cv.call(E['WRITE_REGISTER'], dict(bc=0x0206, a=0x55))
 check('WRITE_REGISTER returns A = register number', cv.m.a == 2, hex(cv.m.a))
 cv.call(E['INIT_TABLE'], dict(a=2, hl=0x1800, de=0x1234))
 check('INIT_TABLE preserves DE', cv.m.de == 0x1234, hex(cv.m.de))
+
+# Montezuma's Revenge: FILL_VRAM keeps HL (it writes digits, then INC HL)
+cv.call(E['FILL_VRAM'], dict(a=0x33, hl=0x1840, de=1))
+check('FILL_VRAM preserves HL', cv.m.hl == 0x1840 and cv.vdp.vram[0x1840] == 0x33, hex(cv.m.hl))
+
+# Defender copies 300h bytes of font straight from 15A3h (space first)
+check('font in the original place: space at 15A3h, "A" 21h characters later',
+      BIOS[0x15A3:0x15AB] == bytes(8) and any(BIOS[0x15A3 + 0x21 * 8:0x15A3 + 0x22 * 8])
+      and (BIOS[0x6A] | BIOS[0x6B] << 8) == 0x15A3 + 0x21 * 8)
+
+# DK Jr puts its stack at 73C2h: the BIOS keeps no scratch in 73BAh-73C2h
+poke(cv, 0x73BA, [0xA5] * 9)
+poke(cv, 0x7310, [0x9F, 0x9F] + [0] * 10)
+cv.call(E['POLLER'])
+cv.call(E['INIT_TIMER'], dict(hl=0x7100, de=0x7140))
+cv.call(E['REQUEST_SIGNAL'], dict(hl=300, a=0))
+cv.call(E['REQUEST_SIGNAL'], dict(hl=5, a=1))
+cv.call(E['TIME_MGR'])
+check('POLLER, REQUEST_SIGNAL and TIME_MGR leave 73BAh-73C2h alone',
+      mem(cv, 0x73BA, 9) == bytes([0xA5] * 9), mem(cv, 0x73BA, 9).hex())
+
+# Cabbage Patch Kids rebuilds the original title screen from BIOS pieces
+lst = BIOS[0x18A3:0x18A3 + 49]
+check('18A3h holds 48 glyph numbers and FFh, each glyph inside the BIOS',
+      lst[48] == 0xFF and all(0x14C3 + 8 * n + 8 <= 0x1F61 for n in lst[:48])
+      and any(BIOS[0x14C3 + 8 * n:0x14C3 + 8 * n + 8] != bytes(8) for n in lst[:48]))
+cv.psg.clear()
+cv.call(0x023B)
+check('023Bh silences all four sound channels',
+      sorted(v for _, v in cv.psg) == [0x9F, 0xBF, 0xDF, 0xFF], cv.psg)
+poke(cv, 0x7300, list(range(1, 7)))
+cv.call(E['FILL_VRAM'], dict(a=0, hl=0x1800, de=0x300))
+cv.call(0x080B, dict(hl=0x7300, bc=0x0203, de=0x0504))
+v = cv.vdp.vram
+check('080Bh writes a B x C block of names at row D, column E',
+      v[0x1800 + 5 * 32 + 4:0x1800 + 5 * 32 + 7] == bytes([1, 2, 3])
+      and v[0x1800 + 6 * 32 + 4:0x1800 + 6 * 32 + 7] == bytes([4, 5, 6])
+      and v[0x1800 + 5 * 32 + 7] == 0 and v[0x1800 + 7 * 32 + 4] == 0)
 
 # Zaxxon reads the VDP port numbers out of the BIOS
 check('VDP control port number at 1D43h, data port at 1D47h', BIOS[0x1D43] == 0xBF and BIOS[0x1D47] == 0xBE)

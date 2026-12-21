@@ -198,9 +198,14 @@ class ColecoVision:
                 break
             m.ticks_to_stop = 1
             m.run()
+        pc = m.pc
+        if m.halted:                    # an interrupt ends HALT and returns
+            m.halted = False            # to the instruction after it
+            if m.memory[pc] == 0x76:
+                pc = (pc + 1) & 0xFFFF
         sp = (m.sp - 2) & 0xFFFF
-        m.memory[sp] = m.pc & 0xFF
-        m.memory[(sp + 1) & 0xFFFF] = m.pc >> 8
+        m.memory[sp] = pc & 0xFF
+        m.memory[(sp + 1) & 0xFFFF] = pc >> 8
         m.sp = sp
         m.pc = 0x66
         m.iff1 = 0
