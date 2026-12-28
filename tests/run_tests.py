@@ -738,6 +738,28 @@ cv.call(0x1105, dict(hl=0x80A0, ix=0xC976))
 check('1105h returns without changing RAM (Zaxxon Super Game)',
       BIOS[0x1105] == 0xC9 and bytes(cv.m.memory[0x7000:0x73B0]) == before[:0x3B0])
 
+# Super DK Deluxe walks the deferred-write queue itself, so its layout must
+# be OS 7's: 73CBh/73CDh = where entries are added, 73CCh/73CFh = where
+# WRITER reads, 73D1h = buffer start; entries are object address + B
+cv.call(E['INIT_WRITER'], dict(a=3, hl=0x7340))
+r16 = lambda a: cv.m.memory[a] | cv.m.memory[a + 1] << 8
+ok = r16(0x73D1) == 0x7340 and r16(0x73CD) == 0x7340 and r16(0x73CF) == 0x7340
+poke(cv, 0x73C6, [1])                                   # DEFER_WRITES on
+poke(cv, 0x7360, [0x00, 0x75])                          # an object record
+cv.call(E['PUTOBJ'], dict(ix=0x7360, bc=0x0500))
+ok = ok and bytes(cv.m.memory[0x7340:0x7343]) == bytes([0x60, 0x73, 0x05]) \
+     and cv.m.memory[0x73CB] == 1 and cv.m.memory[0x73CC] == 0 and r16(0x73CD) == 0x7343
+check('deferred-write queue uses the OS 7 layout (Super DK Deluxe)', ok,
+      bytes(cv.m.memory[0x73CA:0x73D3]).hex(' '))
+poke(cv, 0x73C6, [0])
+check('06E3h jumps to the immediate PUTOBJ; 1D8Ah is jp (ix) (Super DK Deluxe)',
+      BIOS[0x06E3] == 0xC3 and BIOS[0x06E4] | BIOS[0x06E5] << 8 == SYM['putobj_now']
+      and BIOS[0x1D8A:0x1D8C] == bytes([0xDD, 0xE9]))
+cv.call(E['FILL_VRAM'], dict(hl=0x3000, de=0x10, a=0))
+cv.call(0x1D8A, dict(ix=E['FILL_VRAM'], hl=0x3000, de=0x10, a=0x77))
+check('calling 1D8Ah with IX = FILL_VRAM runs FILL_VRAM',
+      bytes(cv.vdp.vram[0x3000:0x3010]) == bytes([0x77]) * 16)
+
 # Zaxxon reads the VDP port numbers out of the BIOS
 check('VDP control port number at 1D43h, data port at 1D47h', BIOS[0x1D43] == 0xBF and BIOS[0x1D47] == 0xBE)
 

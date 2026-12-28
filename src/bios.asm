@@ -50,6 +50,9 @@ QUEUE_HEAD      equ 73CBh
 QUEUE_TAIL      equ 73CCh
 HEAD_ADDRESS    equ 73CDh
 TAIL_ADDRESS    equ 73CFh
+QUEUE_BUFFER    equ 73D1h           ; deferred-write queue, as in OS 7:
+                                    ;  entries added at QUEUE_HEAD/HEAD_ADDRESS,
+                                    ;  drawn from QUEUE_TAIL/TAIL_ADDRESS
 TIMER_TABLE_BASE equ 73D3h
 NEXT_TIMER_DATA equ 73D5h
 DBNCE_BUFF      equ 73D7h           ; 20 bytes
@@ -1024,8 +1027,9 @@ GV1:    call CALC_VRAM
 ; Queue entries are 3 bytes: object address, PUTOBJ parameter B.
 
 ; INIT_WRITER: A = queue size in entries, HL = queue address
-INIT_WRITER_IMPL:
+INIT_WRITER_IMPL:                   ; A = queue size, HL = buffer
         ld (QUEUE_SIZE),a
+        ld (QUEUE_BUFFER),hl
         ld (HEAD_ADDRESS),hl
         ld (TAIL_ADDRESS),hl
         xor a
@@ -1033,42 +1037,32 @@ INIT_WRITER_IMPL:
         ld (QUEUE_TAIL),a
         ret
 
-QUEUE_ENTRY:                        ; A = slot -> HL = entry address
-        ld l,a
-        ld h,0
-        ld e,l
-        ld d,h
-        add hl,hl
+; The queue layout matches OS 7's because some cartridges walk it with
+; their own copy of WRITER (Super DK Deluxe).  Entries are 3 bytes: the
+; object address and the PUTOBJ parameter B.
+Q_ADVANCE:                          ; A = index, HL = its entry address ->
+        inc a                       ; the next index and entry address,
+        ld de,3                     ; wrapping to the buffer start
         add hl,de
-        ld de,(HEAD_ADDRESS)
-        add hl,de
-        ret
-
-QUEUE_NEXT:                         ; A = slot -> A = slot+1 modulo size
-        inc a
-        ld b,a
-        ld a,(QUEUE_SIZE)
-        cp b
-        ld a,b
+        push hl
+        ld hl,QUEUE_SIZE
+        cp (hl)
+        pop hl
         ret nz
         xor a
+        ld hl,(QUEUE_BUFFER)
         ret
 
 QUEUE_ADD:                          ; IX = object, B = parameter
-        push bc
-        ld a,(QUEUE_TAIL)
-        call QUEUE_NEXT
-        ld c,a
         ld a,(QUEUE_HEAD)
-        cp c
-        ld a,c
-        pop bc
-        jp z,PUTOBJ_NOW             ; queue full: draw straight away
-        push af                     ; new tail
+        ld hl,(HEAD_ADDRESS)
+        push hl
+        call Q_ADVANCE
+        ld c,a
         ld a,(QUEUE_TAIL)
-        push bc
-        call QUEUE_ENTRY
-        pop bc
+        cp c
+        jr z,QA_FULL
+        ex (sp),hl                  ; HL = slot to fill, stack = next slot
         push ix
         pop de
         ld (hl),e
@@ -1076,20 +1070,21 @@ QUEUE_ADD:                          ; IX = object, B = parameter
         ld (hl),d
         inc hl
         ld (hl),b
-        ld (TAIL_ADDRESS),hl
-        pop af
-        ld (QUEUE_TAIL),a           ; publish the entry last
+        pop hl
+        ld (HEAD_ADDRESS),hl
+        ld a,c
+        ld (QUEUE_HEAD),a           ; publish the entry last
         ret
+QA_FULL:
+        pop hl                      ; queue full: draw straight away
+        jp PUTOBJ_NOW
 
-; WRITER: draw every queued object
 WRITER_IMPL:
-WT1:    ld a,(QUEUE_HEAD)
-        ld b,a
-        ld a,(QUEUE_TAIL)
-        cp b
+WT1:    ld a,(QUEUE_TAIL)
+        ld hl,QUEUE_HEAD
+        cp (hl)
         ret z
-        ld a,b
-        call QUEUE_ENTRY
+        ld hl,(TAIL_ADDRESS)
         ld e,(hl)
         inc hl
         ld d,(hl)
@@ -1098,9 +1093,11 @@ WT1:    ld a,(QUEUE_HEAD)
         push de
         pop ix
         call PUTOBJ_NOW
-        ld a,(QUEUE_HEAD)
-        call QUEUE_NEXT
-        ld (QUEUE_HEAD),a
+        ld a,(QUEUE_TAIL)
+        ld hl,(TAIL_ADDRESS)
+        call Q_ADVANCE
+        ld (TAIL_ADDRESS),hl
+        ld (QUEUE_TAIL),a
         jr WT1
 
 ;------------------------------------------------------------ sprite order
@@ -1183,6 +1180,16 @@ DECODER_IMPL:
         ld hl,SPIN_SW0_CT
         ld b,0
         add hl,bc
+        jr DC_SPIN
+
+; 06E3h: draw an object now (IX = object, B = parameter), whatever
+; DEFER_WRITES says.  Super DK Deluxe calls this address inside the original
+; BIOS from its own copy of WRITER.
+        assert $ <= 06E3h, "code before the 06E3h entry runs past it"
+        org 06E3h
+        jp PUTOBJ_NOW
+
+DC_SPIN:
         ld e,(hl)
         ld (hl),b
         pop hl
@@ -2406,6 +2413,36 @@ SUBTITLE_TEXT:
         db 7,"OPEN SOURCE BIOS/"
         db 0FFh
 
+; (code that fits in the gap before the fixed 1D8Ah entry)
+OS_COUNT:
+        ld a,c
+        or a
+        ret z
+        ld a,b
+        or a
+        ret z
+        dec b
+        ret
+WRITE_VRAM_OS:
+        call OS_COUNT
+        jp WRITE_VRAM_IMPL
+READ_VRAM_OS:
+        call OS_COUNT
+        jp READ_VRAM_IMPL
+PUT_VRAM_OS:
+        or a                        ; sprite attributes: at most 128 bytes
+        jp z,PUT_VRAM_IMPL
+        ld (SAVED_COUNT),iy
+        call CALC_VRAM
+        call OS_COUNT
+        jp WRITE_VRAM_IMPL
+
+; 1D8Ah: jp (ix).  Super DK Deluxe calls OS 7 entries through this address
+; inside the original BIOS, with IX = the jump-table address to run.
+        assert $ <= 1D8Ah, "code before the 1D8Ah entry runs past it"
+        org 1D8Ah
+        jp (ix)
+
 NOCART_TEXT:
         db 11,"TURN GAME OFF/"
         db 13,"BEFORE INSERTING/"
@@ -2501,28 +2538,6 @@ CALL_DE:
 ; Games were tested with it (Decathlon reads 2B8h bytes of font into RAM
 ; that holds its variables and relies on only 1B8h arriving).  The BIOS's
 ; own transfers use the exact routines.
-OS_COUNT:
-        ld a,c
-        or a
-        ret z
-        ld a,b
-        or a
-        ret z
-        dec b
-        ret
-WRITE_VRAM_OS:
-        call OS_COUNT
-        jp WRITE_VRAM_IMPL
-READ_VRAM_OS:
-        call OS_COUNT
-        jp READ_VRAM_IMPL
-PUT_VRAM_OS:
-        or a                        ; sprite attributes: at most 128 bytes
-        jp z,PUT_VRAM_IMPL
-        ld (SAVED_COUNT),iy
-        call CALC_VRAM
-        call OS_COUNT
-        jp WRITE_VRAM_IMPL
 GET_VRAM_OS:
         or a
         jp z,GET_VRAM_IMPL

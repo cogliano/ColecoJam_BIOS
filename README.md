@@ -81,7 +81,7 @@ redistribute a build made that way unless you have the right to.
   the independent decoder in the `z80` package.
 - `tests/run_tests.py` boots the ROM in a small ColecoVision emulator
   (`tests/cvemu.py`: Z80, TMS9918A video, controllers, sound-chip log) and runs
-  153 checks. They cover title timing and skipping, both header types, the
+  156 checks. They cover title timing and skipping, both header types, the
   no-cartridge screen, every VDP, controller, timer, sound and object routine,
   the transforms, the Pascal entry points, and that nothing is ever written
   into ROM.
@@ -372,3 +372,25 @@ restarted, so the game kept cycling between the BIOS title screen and its
 own title and never reached the skill screen. What the original routine
 does isn't documented, but the game starts and plays normally when the call
 just returns.
+
+Version 1.23 (Super DK Deluxe): two more fixed addresses, and the
+deferred-write queue now uses OS 7's RAM layout.
+
+- 1D8Ah holds `jp (ix)`. The game makes its BIOS calls through this
+  address, with IX set to a jump-table entry. In this BIOS it was in the
+  middle of the "no cartridge" screen text, so the CPU ran through text as
+  code. The text after it and part of the code for the VRAM count bug moved
+  to make room.
+- 06E3h jumps to the immediate PUTOBJ, which draws an object regardless
+  of `DEFER_WRITES`. The game's own copy of WRITER calls this address for
+  each queued object; it was in the middle of DECODER.
+- The deferred-write queue matches OS 7. 73CBh and 73CDh say where the
+  next entry is added, 73CCh and 73CFh say where WRITER reads, and 73D1h
+  holds the buffer start. Entries are 3 bytes: object address, then the
+  PUTOBJ parameter. The game reads the queue with its own code, so the old
+  layout (same addresses, different roles) handed it garbage entries, and
+  play restarted the console as soon as it began.
+
+Donkey Kong, Carnival and BurgerTime take very slightly different timing
+through the new queue code, so their attract sequences and random events
+can play out differently from 1.22. What they draw is unchanged.
