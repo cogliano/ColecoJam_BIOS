@@ -896,6 +896,15 @@ MD3:    ld (ix+82),l
         jr c,MD1
         ret
 
+; 1105h: an address inside the original BIOS that some cartridges call
+; directly (one Interphase game, and Zaxxon Super Game, once at start-up).
+; What the original routine does there isn't documented; both run correctly
+; when the call simply returns, while landing in the middle of other code
+; restarted Zaxxon Super Game before its skill screen.
+        assert $ <= 1105h, "code before the 1105h entry runs past it"
+        org 1105h
+        ret
+
 MOB_PUT:                            ; write patterns, colours and names
         push ix
         pop hl

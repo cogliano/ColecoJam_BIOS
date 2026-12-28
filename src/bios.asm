@@ -2166,7 +2166,7 @@ GET_VRAMP:                          ; (TABLE_CODE, START_INDEX, SLICE: BYTE;
         call P_GET
         push iy
         call VRAMQ_ARGS
-        call GET_VRAM_IMPL
+        call GET_VRAM_OS
         pop iy
         ret
 
@@ -2175,7 +2175,7 @@ PUT_VRAMP:
         call P_GET
         push iy
         call VRAMQ_ARGS
-        call PUT_VRAM_IMPL
+        call PUT_VRAM_OS
         pop iy
         ret
 
@@ -2242,13 +2242,13 @@ WRITE_VRAMP:                        ; (VAR DATA; DEST:INTEGER; COUNT:INTEGER)
         ld de,D_RWVRAM
         call P_GET
         call RWVRAM_ARGS
-        jp WRITE_VRAM_IMPL
+        jp WRITE_VRAM_OS
 
 READ_VRAMP:                         ; (VAR DATA; SRCE:INTEGER; COUNT:INTEGER)
         ld de,D_RWVRAM
         call P_GET
         call RWVRAM_ARGS
-        jp READ_VRAM_IMPL
+        jp READ_VRAM_OS
 
 RWVRAM_ARGS:
         ld hl,(PARAM_AREA)
@@ -2496,6 +2496,41 @@ EFFECT_TICK:
 CALL_DE:
         push de
         ret
+; Public VRAM transfer entries keep OS 7's documented count bug: a count
+; that is neither under 256 nor a multiple of 256 moves 256 bytes fewer.
+; Games were tested with it (Decathlon reads 2B8h bytes of font into RAM
+; that holds its variables and relies on only 1B8h arriving).  The BIOS's
+; own transfers use the exact routines.
+OS_COUNT:
+        ld a,c
+        or a
+        ret z
+        ld a,b
+        or a
+        ret z
+        dec b
+        ret
+WRITE_VRAM_OS:
+        call OS_COUNT
+        jp WRITE_VRAM_IMPL
+READ_VRAM_OS:
+        call OS_COUNT
+        jp READ_VRAM_IMPL
+PUT_VRAM_OS:
+        or a                        ; sprite attributes: at most 128 bytes
+        jp z,PUT_VRAM_IMPL
+        ld (SAVED_COUNT),iy
+        call CALC_VRAM
+        call OS_COUNT
+        jp WRITE_VRAM_IMPL
+GET_VRAM_OS:
+        or a
+        jp z,GET_VRAM_IMPL
+        ld (SAVED_COUNT),iy
+        call CALC_VRAM
+        call OS_COUNT
+        jp READ_VRAM_IMPL
+
 END_OF_EXTRA:
         assert END_OF_EXTRA <= 1F61h, "text and code overlap the jump table"
 
@@ -2534,8 +2569,8 @@ INIT_WRITERP_E:         jp INIT_WRITERP
 SOUND_INITP_E:          jp SOUND_INITP
 PLAY_ITP_E:             jp PLAY_ITP
 INIT_TABLE:             jp INIT_TABLE_IMPL
-GET_VRAM:               jp GET_VRAM_IMPL
-PUT_VRAM:               jp PUT_VRAM_IMPL
+GET_VRAM:               jp GET_VRAM_OS
+PUT_VRAM:               jp PUT_VRAM_OS
 INIT_SPR_ORDER:         jp INIT_SPR_ORDER_IMPL
 WR_SPR_NM_TBL:          jp WR_SPR_NM_TBL_IMPL
 INIT_TIMER:             jp INIT_TIMER_IMPL
@@ -2546,8 +2581,8 @@ TIME_MGR:               jp TIME_MGR_IMPL
 TURN_OFF_SOUND:         jp TURN_OFF_SOUND_IMPL
 WRITE_REGISTER:         jp WRITE_REGISTER_IMPL
 READ_REGISTER:          jp READ_REGISTER_IMPL
-WRITE_VRAM:             jp WRITE_VRAM_IMPL
-READ_VRAM:              jp READ_VRAM_IMPL
+WRITE_VRAM:             jp WRITE_VRAM_OS
+READ_VRAM:              jp READ_VRAM_OS
 INIT_WRITER:            jp INIT_WRITER_IMPL
 WRITER:                 jp WRITER_SAFE
 POLLER:                 jp POLLER_IMPL

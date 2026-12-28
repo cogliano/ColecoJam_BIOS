@@ -471,6 +471,23 @@ cv.call(E['PLAY_IT'], dict(bc=0x0100))
 check('noise type 1 note: tone layout, white noise at volume 8 (Beamrider sector page)',
       cv.m.memory[0x7180] == 0x01 and cv.m.memory[0x7184] == 0x84 and cv.m.memory[0x7185] == 6,
       bytes(cv.m.memory[0x7180:0x718A]).hex(' '))
+# OS 7's documented VRAM count bug: counts under 256 or multiples of 256
+# are exact, others move 256 bytes fewer (Decathlon depends on it)
+def vram_count(entry, bc):
+    cv.call(E['FILL_VRAM'], dict(hl=0x3000, de=0x400, a=0))
+    poke(cv, 0x7100, [0x5A] * 0x300)
+    if entry == 'WRITE_VRAM':
+        cv.call(E['WRITE_VRAM'], dict(hl=0x7100, de=0x3000, bc=bc))
+        return sum(1 for i in range(0x400) if cv.vdp.vram[0x3000 + i] == 0x5A)
+    cv.call(E['FILL_VRAM'], dict(hl=0x3000, de=0x300, a=0xA5))
+    poke(cv, 0x7100, [0] * 0x300)
+    cv.call(E['READ_VRAM'], dict(hl=0x7100, de=0x3000, bc=bc))
+    return sum(1 for i in range(0x300) if cv.m.memory[0x7100 + i] == 0xA5)
+got = [vram_count('WRITE_VRAM', n) for n in (0x20, 0x100, 0x200, 0x120)]
+check('WRITE_VRAM count: 20h, 100h, 200h exact; 120h moves 20h (OS 7 bug)',
+      got == [0x20, 0x100, 0x200, 0x20], [hex(x) for x in got])
+got = vram_count('READ_VRAM', 0x2B8)
+check('READ_VRAM count 2B8h moves 1B8h bytes (Decathlon)', got == 0x1B8, hex(got))
 # Frogger: the game points all four channels at its own areas and calls
 # PLAY_SONGS; an area whose first byte is FFh must be silent.
 poke(cv, 0x7300, [0xFF, 0, 0, 0x12, 0x03, 0, 0, 0, 0, 0])
@@ -714,6 +731,12 @@ check('080Bh writes a B x C block of names at row D, column E',
       v[0x1800 + 5 * 32 + 4:0x1800 + 5 * 32 + 7] == bytes([1, 2, 3])
       and v[0x1800 + 6 * 32 + 4:0x1800 + 6 * 32 + 7] == bytes([4, 5, 6])
       and v[0x1800 + 5 * 32 + 7] == 0 and v[0x1800 + 7 * 32 + 4] == 0)
+
+# Zaxxon Super Game calls 1105h once at start-up; it must just return
+before = bytes(cv.m.memory[0x7000:0x7400])
+cv.call(0x1105, dict(hl=0x80A0, ix=0xC976))
+check('1105h returns without changing RAM (Zaxxon Super Game)',
+      BIOS[0x1105] == 0xC9 and bytes(cv.m.memory[0x7000:0x73B0]) == before[:0x3B0])
 
 # Zaxxon reads the VDP port numbers out of the BIOS
 check('VDP control port number at 1D43h, data port at 1D47h', BIOS[0x1D43] == 0xBF and BIOS[0x1D47] == 0xBE)

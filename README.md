@@ -81,7 +81,7 @@ redistribute a build made that way unless you have the right to.
   the independent decoder in the `z80` package.
 - `tests/run_tests.py` boots the ROM in a small ColecoVision emulator
   (`tests/cvemu.py`: Z80, TMS9918A video, controllers, sound-chip log) and runs
-  150 checks. They cover title timing and skipping, both header types, the
+  153 checks. They cover title timing and skipping, both header types, the
   no-cartridge screen, every VDP, controller, timer, sound and object routine,
   the transforms, the Pascal entry points, and that nothing is ever written
   into ROM.
@@ -350,3 +350,25 @@ full-volume periodic noise: a steady high-pitched buzz from the moment the
 game screen appeared. The test emulator now also resumes after `HALT`
 when the frame interrupt arrives, as a Z80 does. Frogger's main loop ends
 with `HALT`.
+
+Version 1.21 (Decathlon): the public `WRITE_VRAM`, `READ_VRAM`, `PUT_VRAM`
+and `GET_VRAM` entries, and their Pascal-style versions, copy OS 7's
+documented count bug. Counts under 256 and exact multiples of 256 are
+exact; any other count moves 256 bytes fewer. Decathlon reads 2B8h bytes
+of font from video RAM into RAM that also holds its game variables, and
+relies on only 1B8h bytes arriving. With the exact count, its state
+variables were filled with font bytes: the game jumped into empty memory,
+so the title screen froze and its text was garbled. The BIOS's own
+transfers still use exact counts. Frogger and BurgerTime also pass such
+counts and now get the same shorter transfers as on the original; their
+screens are unchanged.
+
+Version 1.22 (Zaxxon Super Game): address 1105h holds a plain `ret`.
+Zaxxon Super Game (Team Pixelboy, 2012) calls this address inside the
+original BIOS once at start-up, and it's also on the list of unofficial
+BIOS addresses that Interphase games use. In this BIOS it fell in the middle
+of the mobile-object code, which then returned to address 0: the console
+restarted, so the game kept cycling between the BIOS title screen and its
+own title and never reached the skill screen. What the original routine
+does isn't documented, but the game starts and plays normally when the call
+just returns.
