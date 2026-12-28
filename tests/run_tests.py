@@ -482,7 +482,10 @@ def vram_count(entry, bc):
     cv.call(E['FILL_VRAM'], dict(hl=0x3000, de=0x300, a=0xA5))
     poke(cv, 0x7100, [0] * 0x300)
     cv.call(E['READ_VRAM'], dict(hl=0x7100, de=0x3000, bc=bc))
-    return sum(1 for i in range(0x300) if cv.m.memory[0x7100 + i] == 0xA5)
+    n = 0                           # bytes read: the run of A5h from 7100h
+    while n < 0x2C0 and cv.m.memory[0x7100 + n] == 0xA5:
+        n += 1
+    return n
 got = [vram_count('WRITE_VRAM', n) for n in (0x20, 0x100, 0x200, 0x120)]
 check('WRITE_VRAM count: 20h, 100h, 200h exact; 120h moves 20h (OS 7 bug)',
       got == [0x20, 0x100, 0x200, 0x20], [hex(x) for x in got])

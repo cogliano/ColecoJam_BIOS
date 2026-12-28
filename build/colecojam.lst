@@ -57,49 +57,50 @@
 008D  22 C8 73                         ld (RAND_NUM),hl
 0090  3E FF                            ld a,0FFh
 0092  32 2A 70                         ld (SAVE_CTRL),a
-0095  CD E5 04                         call READ_REGISTER_IMPL
-0098  CD 76 06                         call MODE_1_IMPL
+0095  CD E0 04                         call READ_REGISTER_IMPL
+0098  CD 71 06                         call MODE_1_IMPL
 009B  2A 00 80                         ld hl,(CART_TEST)
 009E  7D                               ld a,l
 009F  FE 55                            cp 55h
 00A1  20 05                            jr nz,PU_TITLE
 00A3  7C                               ld a,h
 00A4  FE AA                            cp 0AAh
-00A6  28 1C                            jr z,START_CART
+00A6  28 1F                            jr z,START_CART
 00A8  CD F5 02                         call TITLE_DRAW
-00AB  2A 00 80                         ld hl,(CART_TEST)
-00AE  7D                               ld a,l
-00AF  FE AA                            cp 0AAh
-00B1  20 1B                            jr nz,NO_CART
-00B3  7C                               ld a,h
-00B4  FE 55                            cp 55h
-00B6  20 16                            jr nz,NO_CART
-00B8  CD 98 03                         call TITLE_CART_TEXT
-00BB  CD EF 02                         call DISPLAY_ON
-00BE  CD 19 04                         call TITLE_WAIT
-00C1  CD 87 03                         call TITLE_TO_MODE1
-00C4  CD 3B 02                         call TURN_OFF_SOUND_IMPL
-00C7  31 B9 73                         ld sp,STACK_TOP
-00CA  2A 0A 80                         ld hl,(START_GAME)
-00CD  E9                               jp (hl)
-00CE  21 8C 1D                         ld hl,NOCART_TEXT
-00D1  CD 05 04                         call PRINT_LINES
-00D4  CD EF 02                         call DISPLAY_ON
-00D7  06 06                            ld b,6
-00D9  C5                       NC1:    push bc
-00DA  CD 4A 04                         call FRAMES_10S
-00DD  CD 5A 04                 NC2:    call WAIT_FRAME
-00E0  2A 00 71                         ld hl,(T_FRAMES)
-00E3  2B                               dec hl
-00E4  22 00 71                         ld (T_FRAMES),hl
-00E7  7C                               ld a,h
-00E8  B5                               or l
-00E9  20 F2                            jr nz,NC2
-00EB  C1                               pop bc
-00EC  10 EB                            djnz NC1
-00EE  01 80 01                         ld bc,0180h
-00F1  CD C8 04                         call WRITE_REGISTER_IMPL
-00F4  18 FE                            jr NC_HANG
+00AB  CD 6D 15                         call SHOW_VER
+00AE  2A 00 80                         ld hl,(CART_TEST)
+00B1  7D                               ld a,l
+00B2  FE AA                            cp 0AAh
+00B4  20 1B                            jr nz,NO_CART
+00B6  7C                               ld a,h
+00B7  FE 55                            cp 55h
+00B9  20 16                            jr nz,NO_CART
+00BB  CD 9B 03                         call TITLE_CART_TEXT
+00BE  CD EF 02                         call DISPLAY_ON
+00C1  CD 1C 04                         call TITLE_WAIT
+00C4  CD 87 03                         call TITLE_TO_MODE1
+00C7  CD 3B 02                         call TURN_OFF_SOUND_IMPL
+00CA  31 B9 73                         ld sp,STACK_TOP
+00CD  2A 0A 80                         ld hl,(START_GAME)
+00D0  E9                               jp (hl)
+00D1  21 8C 1D                         ld hl,NOCART_TEXT
+00D4  CD 08 04                         call PRINT_LINES
+00D7  CD EF 02                         call DISPLAY_ON
+00DA  06 06                            ld b,6
+00DC  C5                       NC1:    push bc
+00DD  CD 4D 04                         call FRAMES_10S
+00E0  CD 45 1F                 NC2:    call WAIT_FRAME
+00E3  2A 00 71                         ld hl,(T_FRAMES)
+00E6  2B                               dec hl
+00E7  22 00 71                         ld (T_FRAMES),hl
+00EA  7C                               ld a,h
+00EB  B5                               or l
+00EC  20 F2                            jr nz,NC2
+00EE  C1                               pop bc
+00EF  10 EB                            djnz NC1
+00F1  01 80 01                         ld bc,0180h
+00F4  CD C3 04                         call WRITE_REGISTER_IMPL
+00F7  18 FE                            jr NC_HANG
 0190  C3 D8 01                 DECLSN: jp DECLSN_IMPL
 019B  C3 E8 01                 DECMSN: jp DECMSN_IMPL
 01A6  C3 FA 01                 MSNTOLSN: jp MSNTOLSN_IMPL
@@ -193,19 +194,19 @@
 024C  21 00 00                         ld hl,0000h
 024F  11 00 40                         ld de,4000h
 0252  AF                               xor a
-0253  CD B4 04                         call FILL_VRAM_IMPL
-0256  CD 76 06                         call MODE_1_IMPL
+0253  CD AF 04                         call FILL_VRAM_IMPL
+0256  CD 71 06                         call MODE_1_IMPL
 0259  01 04 07                         ld bc,0704h
-025C  CD C8 04                         call WRITE_REGISTER_IMPL
+025C  CD C3 04                         call WRITE_REGISTER_IMPL
 025F  2A FA 73                         ld hl,(COLORTABLE)
 0262  11 20 00                         ld de,20h
 0265  3E F4                            ld a,0F4h
-0267  CD B4 04                         call FILL_VRAM_IMPL
-026A  CD A8 06                         call LOAD_ASCII_IMPL
+0267  CD AF 04                         call FILL_VRAM_IMPL
+026A  CD A3 06                         call LOAD_ASCII_IMPL
 026D  2A F2 73                         ld hl,(SPRITENAMETBL)
 0270  11 01 00                         ld de,1
 0273  3E D0                            ld a,0D0h
-0275  CD B4 04                         call FILL_VRAM_IMPL
+0275  CD AF 04                         call FILL_VRAM_IMPL
 0278  21 E0 1D                 GO1:    ld hl,OPTION_TEXT
 027B  7E                       GO2:    ld a,(hl)
 027C  FE FF                            cp 0FFh
@@ -233,9 +234,9 @@
 029D  D3 BE                            out (VDP_DATA),a
 029F  18 F7                            jr GO3
 02A1  01 C0 01                 GO4:    ld bc,01C0h
-02A4  C3 C8 04                         jp WRITE_REGISTER_IMPL
+02A4  C3 C3 04                         jp WRITE_REGISTER_IMPL
 02A7  D3 C0                            out (SET_JOY),a
-02A9  CD 87 04                         call CTRL_DELAY
+02A9  CD 82 04                         call CTRL_DELAY
 02AC  DB FC                            in a,(CTRL_P1)
 02AE  2F                               cpl
 02AF  32 EE 73                         ld (S0_C0),a
@@ -243,7 +244,7 @@
 02B4  2F                               cpl
 02B5  32 EF 73                         ld (S0_C1),a
 02B8  D3 80                            out (SET_KEYPAD),a
-02BA  CD 87 04                         call CTRL_DELAY
+02BA  CD 82 04                         call CTRL_DELAY
 02BD  DB FC                            in a,(CTRL_P1)
 02BF  2F                               cpl
 02C0  32 F0 73                         ld (S1_C0),a
@@ -282,34 +283,34 @@
 02EB  C9                               ret
 02EE  C9                               ret
 02EF  01 C0 01                         ld bc,01C0h
-02F2  C3 C8 04                         jp WRITE_REGISTER_IMPL
+02F2  C3 C3 04                         jp WRITE_REGISTER_IMPL
 02F5  01 02 00                         ld bc,0002h
-02F8  CD C8 04                         call WRITE_REGISTER_IMPL
+02F8  CD C3 04                         call WRITE_REGISTER_IMPL
 02FB  3E 03                            ld a,3
 02FD  21 00 00                         ld hl,0000h
-0300  CD F1 04                         call INIT_TABLE_IMPL
+0300  CD EC 04                         call INIT_TABLE_IMPL
 0303  3E 04                            ld a,4
 0305  21 00 20                         ld hl,2000h
-0308  CD F1 04                         call INIT_TABLE_IMPL
+0308  CD EC 04                         call INIT_TABLE_IMPL
 030B  21 00 00                         ld hl,0000h
 030E  11 00 1B                         ld de,1B00h
 0311  AF                               xor a
-0312  CD B4 04                         call FILL_VRAM_IMPL
+0312  CD AF 04                         call FILL_VRAM_IMPL
 0315  21 00 1B                         ld hl,1B00h
 0318  11 01 00                         ld de,1
 031B  3E D0                            ld a,0D0h
-031D  CD B4 04                         call FILL_VRAM_IMPL
+031D  CD AF 04                         call FILL_VRAM_IMPL
 0320  21 00 20                         ld hl,2000h
 0323  11 00 18                         ld de,1800h
 0326  3E F0                            ld a,0F0h
-0328  CD B4 04                         call FILL_VRAM_IMPL
+0328  CD AF 04                         call FILL_VRAM_IMPL
 032B  11 E8 00                         ld de,FONT_FIRST*8
 032E  06 03                            ld b,3
 0330  C5                               push bc
 0331  D5                               push de
 0332  21 8B 15                         ld hl,FONT_BASE
 0335  01 00 03                         ld bc,(FONT_LAST-FONT_FIRST+1)*8
-0338  CD 8E 04                         call WRITE_VRAM_IMPL
+0338  CD 89 04                         call WRITE_VRAM_IMPL
 033B  E1                               pop hl
 033C  11 00 08                         ld de,0800h
 033F  19                               add hl,de
@@ -319,11 +320,11 @@
 0344  21 90 1A                         ld hl,LOGO_PAT
 0347  11 00 04                         ld de,80h*8
 034A  01 58 01                         ld bc,LOGO_TILES*8
-034D  CD 8E 04                         call WRITE_VRAM_IMPL
+034D  CD 89 04                         call WRITE_VRAM_IMPL
 0350  21 E8 1B                         ld hl,LOGO_COL
 0353  11 00 24                         ld de,2000h+80h*8
 0356  01 58 01                         ld bc,LOGO_TILES*8
-0359  CD 8E 04                         call WRITE_VRAM_IMPL
+0359  CD 89 04                         call WRITE_VRAM_IMPL
 035C  21 60 1A                         ld hl,LOGO_MAP
 035F  11 84 18                         ld de,1800h + LOGO_TOP*32 + (32-LOGO_COLS)/2
 0362  06 02                            ld b,LOGO_ROWS
@@ -342,520 +343,516 @@
 0378  C1                               pop bc
 0379  10 E9                            djnz TD_ROW
 037B  01 01 07                         ld bc,0701h
-037E  CD C8 04                         call WRITE_REGISTER_IMPL
+037E  CD C3 04                         call WRITE_REGISTER_IMPL
 0381  21 49 1D                         ld hl,SUBTITLE_TEXT
-0384  C3 05 04                         jp PRINT_LINES
-0387  CD 76 06                         call MODE_1_IMPL
-038A  21 00 20                         ld hl,2000h
-038D  11 20 00                         ld de,20h
-0390  3E F0                            ld a,0F0h
-0392  CD B4 04                         call FILL_VRAM_IMPL
-0395  C3 EF 02                         jp DISPLAY_ON
-0398  21 24 80                         ld hl,GAME_NAME
-039B  0E 20                            ld c,32
-039D  CD C6 03                         call COPY_FIELD
-03A0  E5                               push hl
-03A1  1E 0F                            ld e,15
-03A3  CD E4 03                         call PRINT_CENTERED
-03A6  E1                               pop hl
-03A7  0E 20                            ld c,32
-03A9  CD C6 03                         call COPY_FIELD
-03AC  E5                               push hl
-03AD  1E 0D                            ld e,13
-03AF  CD E4 03                         call PRINT_CENTERED
-03B2  E1                               pop hl
-03B3  0E 04                            ld c,4
-03B5  11 11 71                         ld de,LINEBUF+1
-03B8  CD C9 03                         call COPY_FIELD_DE
-03BB  04                               inc b
-03BC  3E 1D                            ld a,FONT_FIRST
-03BE  32 10 71                         ld (LINEBUF),a
-03C1  1E 15                            ld e,21
-03C3  C3 E4 03                         jp PRINT_CENTERED
-03C6  11 10 71                         ld de,LINEBUF
-03C9  06 00                            ld b,0
-03CB  7E                       CF1:    ld a,(hl)
-03CC  FE 2F                            cp '/'
-03CE  28 12                            jr z,CF_SLASH
-03D0  FE 1D                            cp FONT_FIRST
-03D2  38 04                            jr c,CF_BLANK
-03D4  FE 7D                            cp FONT_LAST+1
-03D6  38 02                            jr c,CF_PUT
-03D8  3E 20                            ld a,' '
-03DA  12                       CF_PUT: ld (de),a
-03DB  13                               inc de
-03DC  23                               inc hl
-03DD  04                               inc b
-03DE  0D                               dec c
-03DF  20 EA                            jr nz,CF1
-03E1  C9                               ret
-03E2  23                               inc hl
-03E3  C9                               ret
-03E4  78                               ld a,b
-03E5  B7                               or a
-03E6  C8                               ret z
-03E7  6B                               ld l,e
-03E8  26 00                            ld h,0
-03EA  29                               add hl,hl
-03EB  29                               add hl,hl
-03EC  29                               add hl,hl
+0384  C3 08 04                         jp PRINT_LINES
+0387  CD 80 15                         call HIDE_VER
+038A  CD 71 06                         call MODE_1_IMPL
+038D  21 00 20                         ld hl,2000h
+0390  11 20 00                         ld de,20h
+0393  3E F0                            ld a,0F0h
+0395  CD AF 04                         call FILL_VRAM_IMPL
+0398  C3 EF 02                         jp DISPLAY_ON
+039B  21 24 80                         ld hl,GAME_NAME
+039E  0E 20                            ld c,32
+03A0  CD C9 03                         call COPY_FIELD
+03A3  E5                               push hl
+03A4  1E 0F                            ld e,15
+03A6  CD E7 03                         call PRINT_CENTERED
+03A9  E1                               pop hl
+03AA  0E 20                            ld c,32
+03AC  CD C9 03                         call COPY_FIELD
+03AF  E5                               push hl
+03B0  1E 0D                            ld e,13
+03B2  CD E7 03                         call PRINT_CENTERED
+03B5  E1                               pop hl
+03B6  0E 04                            ld c,4
+03B8  11 11 71                         ld de,LINEBUF+1
+03BB  CD CC 03                         call COPY_FIELD_DE
+03BE  04                               inc b
+03BF  3E 1D                            ld a,FONT_FIRST
+03C1  32 10 71                         ld (LINEBUF),a
+03C4  1E 15                            ld e,21
+03C6  C3 E7 03                         jp PRINT_CENTERED
+03C9  11 10 71                         ld de,LINEBUF
+03CC  06 00                            ld b,0
+03CE  7E                       CF1:    ld a,(hl)
+03CF  FE 2F                            cp '/'
+03D1  28 12                            jr z,CF_SLASH
+03D3  FE 1D                            cp FONT_FIRST
+03D5  38 04                            jr c,CF_BLANK
+03D7  FE 7D                            cp FONT_LAST+1
+03D9  38 02                            jr c,CF_PUT
+03DB  3E 20                            ld a,' '
+03DD  12                       CF_PUT: ld (de),a
+03DE  13                               inc de
+03DF  23                               inc hl
+03E0  04                               inc b
+03E1  0D                               dec c
+03E2  20 EA                            jr nz,CF1
+03E4  C9                               ret
+03E5  23                               inc hl
+03E6  C9                               ret
+03E7  78                               ld a,b
+03E8  B7                               or a
+03E9  C8                               ret z
+03EA  6B                               ld l,e
+03EB  26 00                            ld h,0
 03ED  29                               add hl,hl
 03EE  29                               add hl,hl
-03EF  3E 20                            ld a,32
-03F1  90                               sub b
-03F2  CB 3F                            srl a
-03F4  85                               add a,l
-03F5  6F                               ld l,a
-03F6  ED 5B F6 73                      ld de,(PATTERNNAMETBL)
-03FA  19                               add hl,de
-03FB  EB                               ex de,hl
-03FC  21 10 71                         ld hl,LINEBUF
-03FF  48                               ld c,b
-0400  06 00                            ld b,0
-0402  C3 8E 04                         jp WRITE_VRAM_IMPL
-0405  7E                               ld a,(hl)
-0406  FE FF                            cp 0FFh
-0408  C8                               ret z
-0409  23                               inc hl
-040A  F5                               push af
-040B  0E 20                            ld c,32
-040D  CD C6 03                         call COPY_FIELD
-0410  F1                               pop af
-0411  E5                               push hl
-0412  5F                               ld e,a
-0413  CD E4 03                         call PRINT_CENTERED
-0416  E1                               pop hl
-0417  18 EC                            jr PRINT_LINES
-0419  CD 4A 04                         call FRAMES_10S
-041C  CD 62 04                         call READ_BUTTONS
-041F  32 02 71                         ld (T_PREV),a
-0422  CD 5A 04                 TW1:    call WAIT_FRAME
-0425  CD 62 04                         call READ_BUTTONS
-0428  47                               ld b,a
-0429  3A 02 71                         ld a,(T_PREV)
-042C  2F                               cpl
-042D  A0                               and b
-042E  78                               ld a,b
-042F  32 02 71                         ld (T_PREV),a
-0432  20 0C                            jr nz,TW_SKIP
-0434  2A 00 71                         ld hl,(T_FRAMES)
-0437  2B                               dec hl
-0438  22 00 71                         ld (T_FRAMES),hl
-043B  7C                               ld a,h
-043C  B5                               or l
-043D  20 E3                            jr nz,TW1
-043F  C9                               ret
-0440  CD 5A 04                         call WAIT_FRAME
-0443  CD 62 04                         call READ_BUTTONS
-0446  B7                               or a
-0447  20 F7                            jr nz,TW_SKIP
-0449  C9                               ret
-044A  3A 69 00                         ld a,(AMERICA)
-044D  6F                               ld l,a
-044E  26 00                            ld h,0
-0450  29                               add hl,hl
-0451  54                               ld d,h
-0452  5D                               ld e,l
+03EF  29                               add hl,hl
+03F0  29                               add hl,hl
+03F1  29                               add hl,hl
+03F2  3E 20                            ld a,32
+03F4  90                               sub b
+03F5  CB 3F                            srl a
+03F7  85                               add a,l
+03F8  6F                               ld l,a
+03F9  ED 5B F6 73                      ld de,(PATTERNNAMETBL)
+03FD  19                               add hl,de
+03FE  EB                               ex de,hl
+03FF  21 10 71                         ld hl,LINEBUF
+0402  48                               ld c,b
+0403  06 00                            ld b,0
+0405  C3 89 04                         jp WRITE_VRAM_IMPL
+0408  7E                               ld a,(hl)
+0409  FE FF                            cp 0FFh
+040B  C8                               ret z
+040C  23                               inc hl
+040D  F5                               push af
+040E  0E 20                            ld c,32
+0410  CD C9 03                         call COPY_FIELD
+0413  F1                               pop af
+0414  E5                               push hl
+0415  5F                               ld e,a
+0416  CD E7 03                         call PRINT_CENTERED
+0419  E1                               pop hl
+041A  18 EC                            jr PRINT_LINES
+041C  CD 4D 04                         call FRAMES_10S
+041F  CD 5D 04                         call READ_BUTTONS
+0422  32 02 71                         ld (T_PREV),a
+0425  CD 45 1F                 TW1:    call WAIT_FRAME
+0428  CD 5D 04                         call READ_BUTTONS
+042B  47                               ld b,a
+042C  3A 02 71                         ld a,(T_PREV)
+042F  2F                               cpl
+0430  A0                               and b
+0431  78                               ld a,b
+0432  32 02 71                         ld (T_PREV),a
+0435  20 0C                            jr nz,TW_SKIP
+0437  2A 00 71                         ld hl,(T_FRAMES)
+043A  2B                               dec hl
+043B  22 00 71                         ld (T_FRAMES),hl
+043E  7C                               ld a,h
+043F  B5                               or l
+0440  20 E3                            jr nz,TW1
+0442  C9                               ret
+0443  CD 45 1F                         call WAIT_FRAME
+0446  CD 5D 04                         call READ_BUTTONS
+0449  B7                               or a
+044A  20 F7                            jr nz,TW_SKIP
+044C  C9                               ret
+044D  3A 69 00                         ld a,(AMERICA)
+0450  6F                               ld l,a
+0451  26 00                            ld h,0
 0453  29                               add hl,hl
-0454  29                               add hl,hl
-0455  19                               add hl,de
-0456  22 00 71                         ld (T_FRAMES),hl
-0459  C9                               ret
-045A  DB BF                            in a,(VDP_CTRL)
-045C  DB BF                    WF1:    in a,(VDP_CTRL)
-045E  07                               rlca
-045F  30 FB                            jr nc,WF1
-0461  C9                               ret
-0462  D3 C0                            out (SET_JOY),a
-0464  CD 87 04                         call CTRL_DELAY
-0467  DB FC                            in a,(CTRL_P1)
-0469  2F                               cpl
-046A  E6 40                            and 40h
-046C  4F                               ld c,a
-046D  DB FF                            in a,(CTRL_P2)
-046F  2F                               cpl
-0470  E6 40                            and 40h
-0472  B1                               or c
-0473  4F                               ld c,a
-0474  D3 80                            out (SET_KEYPAD),a
-0476  CD 87 04                         call CTRL_DELAY
-0479  DB FC                            in a,(CTRL_P1)
-047B  2F                               cpl
-047C  E6 4F                            and 4Fh
-047E  B1                               or c
-047F  4F                               ld c,a
-0480  DB FF                            in a,(CTRL_P2)
-0482  2F                               cpl
-0483  E6 4F                            and 4Fh
-0485  B1                               or c
-0486  C9                               ret
-0487  C5                               push bc
-0488  06 08                            ld b,8
-048A  10 FE                    CD1:    djnz CD1
-048C  C1                               pop bc
-048D  C9                               ret
-048E  78                               ld a,b
-048F  B1                               or c
-0490  C8                               ret z
-0491  CD 56 00                         call VDP_SETW
-0494  CD D6 02                         call COUNT_BC
-0497  7E                       WV1:    ld a,(hl)
-0498  D3 BE                            out (VDP_DATA),a
-049A  23                               inc hl
-049B  10 FA                            djnz WV1
-049D  0D                               dec c
-049E  20 F7                            jr nz,WV1
-04A0  C9                               ret
-04A1  78                               ld a,b
-04A2  B1                               or c
-04A3  C8                               ret z
-04A4  CD 6E 00                         call VDP_SETR
-04A7  CD D6 02                         call COUNT_BC
-04AA  DB BE                    RV1:    in a,(VDP_DATA)
-04AC  77                               ld (hl),a
-04AD  23                               inc hl
-04AE  10 FA                            djnz RV1
-04B0  0D                               dec c
-04B1  20 F7                            jr nz,RV1
-04B3  C9                               ret
-04B4  4F                               ld c,a
-04B5  E5                               push hl
-04B6  EB                               ex de,hl
-04B7  CD 56 00                         call VDP_SETW
-04BA  7C                       FV1:    ld a,h
-04BB  B5                               or l
-04BC  28 06                            jr z,FV2
-04BE  79                               ld a,c
-04BF  D3 BE                            out (VDP_DATA),a
-04C1  2B                               dec hl
-04C2  18 F6                            jr FV1
-04C4  54                       FV2:    ld d,h
-04C5  5D                               ld e,l
-04C6  E1                               pop hl
-04C7  C9                               ret
-04C8  78                               ld a,b
-04C9  B7                               or a
-04CA  20 06                            jr nz,WR1
-04CC  79                               ld a,c
-04CD  32 C3 73                         ld (VDP_MODE_WORD),a
-04D0  18 07                            jr WR2
-04D2  3D                       WR1:    dec a
-04D3  20 04                            jr nz,WR2
-04D5  79                               ld a,c
-04D6  32 C4 73                         ld (VDP_MODE_WORD+1),a
-04D9  79                       WR2:    ld a,c
-04DA  D3 BF                            out (VDP_CTRL),a
-04DC  78                               ld a,b
-04DD  E6 07                            and 07h
-04DF  F6 80                            or 80h
-04E1  D3 BF                            out (VDP_CTRL),a
-04E3  78                               ld a,b
-04E4  C9                               ret
-04E5  DB BF                            in a,(VDP_CTRL)
-04E7  32 C5 73                         ld (VDP_STATUS_BYTE),a
-04EA  C9                               ret
-04EB  3A C3 73                         ld a,(VDP_MODE_WORD)
-04EE  E6 02                            and 02h
-04F0  C9                               ret
-04F1  D5                               push de
-04F2  CD F7 04                         call IT_BODY
-04F5  D1                               pop de
-04F6  C9                               ret
-04F7  E5                               push hl
-04F8  4F                               ld c,a
-04F9  5F                               ld e,a
-04FA  16 00                            ld d,0
-04FC  21 F2 73                         ld hl,VRAM_ADDR_TABLE
-04FF  19                               add hl,de
-0500  19                               add hl,de
-0501  D1                               pop de
-0502  73                               ld (hl),e
-0503  23                               inc hl
-0504  72                               ld (hl),d
-0505  79                               ld a,c
-0506  B7                               or a
-0507  20 0A                            jr nz,IT1
-0509  7B                               ld a,e
-050A  17                               rla
-050B  7A                               ld a,d
-050C  17                               rla
-050D  4F                               ld c,a
-050E  06 05                            ld b,5
-0510  C3 C8 04                         jp WRITE_REGISTER_IMPL
-0513  3D                       IT1:    dec a
-0514  20 0C                            jr nz,IT2
-0516  7A                               ld a,d
-0517  0F                               rrca
-0518  0F                               rrca
-0519  0F                               rrca
-051A  E6 1F                            and 1Fh
-051C  4F                               ld c,a
-051D  06 06                            ld b,6
-051F  C3 C8 04                         jp WRITE_REGISTER_IMPL
-0522  3D                       IT2:    dec a
-0523  20 0B                            jr nz,IT3
-0525  7A                               ld a,d
-0526  0F                               rrca
-0527  0F                               rrca
-0528  E6 3F                            and 3Fh
-052A  4F                               ld c,a
-052B  06 02                            ld b,2
-052D  C3 C8 04                         jp WRITE_REGISTER_IMPL
-0530  3D                       IT3:    dec a
-0531  20 17                            jr nz,IT4
-0533  7A                               ld a,d
-0534  0F                               rrca
-0535  0F                               rrca
-0536  0F                               rrca
-0537  E6 1F                            and 1Fh
-0539  4F                               ld c,a
-053A  CD EB 04                         call IS_MODE2
-053D  28 06                            jr z,IT3A
-053F  79                               ld a,c
-0540  E6 04                            and 04h
-0542  F6 03                            or 03h
-0544  4F                               ld c,a
-0545  06 04                    IT3A:   ld b,4
-0547  C3 C8 04                         jp WRITE_REGISTER_IMPL
-054A  CD EB 04                 IT4:    call IS_MODE2
-054D  28 0A                            jr z,IT4A
-054F  0E 7F                            ld c,7Fh
-0551  CB 6A                            bit 5,d
-0553  28 0F                            jr z,IT4B
-0555  0E FF                            ld c,0FFh
-0557  18 0B                            jr IT4B
-0559  7B                       IT4A:   ld a,e
-055A  07                               rlca
-055B  07                               rlca
-055C  E6 03                            and 03h
+0454  54                               ld d,h
+0455  5D                               ld e,l
+0456  29                               add hl,hl
+0457  29                               add hl,hl
+0458  19                               add hl,de
+0459  22 00 71                         ld (T_FRAMES),hl
+045C  C9                               ret
+045D  D3 C0                            out (SET_JOY),a
+045F  CD 82 04                         call CTRL_DELAY
+0462  DB FC                            in a,(CTRL_P1)
+0464  2F                               cpl
+0465  E6 40                            and 40h
+0467  4F                               ld c,a
+0468  DB FF                            in a,(CTRL_P2)
+046A  2F                               cpl
+046B  E6 40                            and 40h
+046D  B1                               or c
+046E  4F                               ld c,a
+046F  D3 80                            out (SET_KEYPAD),a
+0471  CD 82 04                         call CTRL_DELAY
+0474  DB FC                            in a,(CTRL_P1)
+0476  2F                               cpl
+0477  E6 4F                            and 4Fh
+0479  B1                               or c
+047A  4F                               ld c,a
+047B  DB FF                            in a,(CTRL_P2)
+047D  2F                               cpl
+047E  E6 4F                            and 4Fh
+0480  B1                               or c
+0481  C9                               ret
+0482  C5                               push bc
+0483  06 08                            ld b,8
+0485  10 FE                    CD1:    djnz CD1
+0487  C1                               pop bc
+0488  C9                               ret
+0489  78                               ld a,b
+048A  B1                               or c
+048B  C8                               ret z
+048C  CD 56 00                         call VDP_SETW
+048F  CD D6 02                         call COUNT_BC
+0492  7E                       WV1:    ld a,(hl)
+0493  D3 BE                            out (VDP_DATA),a
+0495  23                               inc hl
+0496  10 FA                            djnz WV1
+0498  0D                               dec c
+0499  20 F7                            jr nz,WV1
+049B  C9                               ret
+049C  78                               ld a,b
+049D  B1                               or c
+049E  C8                               ret z
+049F  CD 6E 00                         call VDP_SETR
+04A2  CD D6 02                         call COUNT_BC
+04A5  DB BE                    RV1:    in a,(VDP_DATA)
+04A7  77                               ld (hl),a
+04A8  23                               inc hl
+04A9  10 FA                            djnz RV1
+04AB  0D                               dec c
+04AC  20 F7                            jr nz,RV1
+04AE  C9                               ret
+04AF  4F                               ld c,a
+04B0  E5                               push hl
+04B1  EB                               ex de,hl
+04B2  CD 56 00                         call VDP_SETW
+04B5  7C                       FV1:    ld a,h
+04B6  B5                               or l
+04B7  28 06                            jr z,FV2
+04B9  79                               ld a,c
+04BA  D3 BE                            out (VDP_DATA),a
+04BC  2B                               dec hl
+04BD  18 F6                            jr FV1
+04BF  54                       FV2:    ld d,h
+04C0  5D                               ld e,l
+04C1  E1                               pop hl
+04C2  C9                               ret
+04C3  78                               ld a,b
+04C4  B7                               or a
+04C5  20 06                            jr nz,WR1
+04C7  79                               ld a,c
+04C8  32 C3 73                         ld (VDP_MODE_WORD),a
+04CB  18 07                            jr WR2
+04CD  3D                       WR1:    dec a
+04CE  20 04                            jr nz,WR2
+04D0  79                               ld a,c
+04D1  32 C4 73                         ld (VDP_MODE_WORD+1),a
+04D4  79                       WR2:    ld a,c
+04D5  D3 BF                            out (VDP_CTRL),a
+04D7  78                               ld a,b
+04D8  E6 07                            and 07h
+04DA  F6 80                            or 80h
+04DC  D3 BF                            out (VDP_CTRL),a
+04DE  78                               ld a,b
+04DF  C9                               ret
+04E0  DB BF                            in a,(VDP_CTRL)
+04E2  32 C5 73                         ld (VDP_STATUS_BYTE),a
+04E5  C9                               ret
+04E6  3A C3 73                         ld a,(VDP_MODE_WORD)
+04E9  E6 02                            and 02h
+04EB  C9                               ret
+04EC  D5                               push de
+04ED  CD F2 04                         call IT_BODY
+04F0  D1                               pop de
+04F1  C9                               ret
+04F2  E5                               push hl
+04F3  4F                               ld c,a
+04F4  5F                               ld e,a
+04F5  16 00                            ld d,0
+04F7  21 F2 73                         ld hl,VRAM_ADDR_TABLE
+04FA  19                               add hl,de
+04FB  19                               add hl,de
+04FC  D1                               pop de
+04FD  73                               ld (hl),e
+04FE  23                               inc hl
+04FF  72                               ld (hl),d
+0500  79                               ld a,c
+0501  B7                               or a
+0502  20 0A                            jr nz,IT1
+0504  7B                               ld a,e
+0505  17                               rla
+0506  7A                               ld a,d
+0507  17                               rla
+0508  4F                               ld c,a
+0509  06 05                            ld b,5
+050B  C3 C3 04                         jp WRITE_REGISTER_IMPL
+050E  3D                       IT1:    dec a
+050F  20 0C                            jr nz,IT2
+0511  7A                               ld a,d
+0512  0F                               rrca
+0513  0F                               rrca
+0514  0F                               rrca
+0515  E6 1F                            and 1Fh
+0517  4F                               ld c,a
+0518  06 06                            ld b,6
+051A  C3 C3 04                         jp WRITE_REGISTER_IMPL
+051D  3D                       IT2:    dec a
+051E  20 0B                            jr nz,IT3
+0520  7A                               ld a,d
+0521  0F                               rrca
+0522  0F                               rrca
+0523  E6 3F                            and 3Fh
+0525  4F                               ld c,a
+0526  06 02                            ld b,2
+0528  C3 C3 04                         jp WRITE_REGISTER_IMPL
+052B  3D                       IT3:    dec a
+052C  20 17                            jr nz,IT4
+052E  7A                               ld a,d
+052F  0F                               rrca
+0530  0F                               rrca
+0531  0F                               rrca
+0532  E6 1F                            and 1Fh
+0534  4F                               ld c,a
+0535  CD E6 04                         call IS_MODE2
+0538  28 06                            jr z,IT3A
+053A  79                               ld a,c
+053B  E6 04                            and 04h
+053D  F6 03                            or 03h
+053F  4F                               ld c,a
+0540  06 04                    IT3A:   ld b,4
+0542  C3 C3 04                         jp WRITE_REGISTER_IMPL
+0545  CD E6 04                 IT4:    call IS_MODE2
+0548  28 0A                            jr z,IT4A
+054A  0E 7F                            ld c,7Fh
+054C  CB 6A                            bit 5,d
+054E  28 0F                            jr z,IT4B
+0550  0E FF                            ld c,0FFh
+0552  18 0B                            jr IT4B
+0554  7B                       IT4A:   ld a,e
+0555  07                               rlca
+0556  07                               rlca
+0557  E6 03                            and 03h
+0559  4F                               ld c,a
+055A  7A                               ld a,d
+055B  87                               add a,a
+055C  87                               add a,a
+055D  B1                               or c
 055E  4F                               ld c,a
-055F  7A                               ld a,d
-0560  87                               add a,a
-0561  87                               add a,a
-0562  B1                               or c
-0563  4F                               ld c,a
-0564  06 03                    IT4B:   ld b,3
-0566  C3 C8 04                         jp WRITE_REGISTER_IMPL
-0569  B7                               or a
-056A  06 02                            ld b,2
+055F  06 03                    IT4B:   ld b,3
+0561  C3 C3 04                         jp WRITE_REGISTER_IMPL
+0564  B7                               or a
+0565  06 02                            ld b,2
+0567  C8                               ret z
+0568  FE 02                            cp 2
+056A  06 00                            ld b,0
 056C  C8                               ret z
-056D  FE 02                            cp 2
-056F  06 00                            ld b,0
-0571  C8                               ret z
-0572  FE 04                            cp 4
-0574  06 03                            ld b,3
-0576  C0                               ret nz
-0577  CD EB 04                         call IS_MODE2
-057A  C0                               ret nz
-057B  06 00                            ld b,0
-057D  C9                               ret
-057E  E5                               push hl
-057F  4F                               ld c,a
-0580  CD 69 05                         call ITEM_SHIFT
-0583  EB                               ex de,hl
-0584  FD E5                            push iy
-0586  D1                               pop de
-0587  78                               ld a,b
-0588  B7                               or a
-0589  28 06                            jr z,CV2
-058B  29                       CV1:    add hl,hl
-058C  EB                               ex de,hl
-058D  29                               add hl,hl
-058E  EB                               ex de,hl
-058F  10 FA                            djnz CV1
-0591  D5                       CV2:    push de
-0592  79                               ld a,c
-0593  87                               add a,a
-0594  5F                               ld e,a
-0595  16 00                            ld d,0
-0597  E5                               push hl
-0598  21 F2 73                         ld hl,VRAM_ADDR_TABLE
+056D  FE 04                            cp 4
+056F  06 03                            ld b,3
+0571  C0                               ret nz
+0572  CD E6 04                         call IS_MODE2
+0575  C0                               ret nz
+0576  06 00                            ld b,0
+0578  C9                               ret
+0579  E5                               push hl
+057A  4F                               ld c,a
+057B  CD 64 05                         call ITEM_SHIFT
+057E  EB                               ex de,hl
+057F  FD E5                            push iy
+0581  D1                               pop de
+0582  78                               ld a,b
+0583  B7                               or a
+0584  28 06                            jr z,CV2
+0586  29                       CV1:    add hl,hl
+0587  EB                               ex de,hl
+0588  29                               add hl,hl
+0589  EB                               ex de,hl
+058A  10 FA                            djnz CV1
+058C  D5                       CV2:    push de
+058D  79                               ld a,c
+058E  87                               add a,a
+058F  5F                               ld e,a
+0590  16 00                            ld d,0
+0592  E5                               push hl
+0593  21 F2 73                         ld hl,VRAM_ADDR_TABLE
+0596  19                               add hl,de
+0597  5E                               ld e,(hl)
+0598  23                               inc hl
+0599  56                               ld d,(hl)
+059A  E1                               pop hl
 059B  19                               add hl,de
-059C  5E                               ld e,(hl)
-059D  23                               inc hl
-059E  56                               ld d,(hl)
-059F  E1                               pop hl
-05A0  19                               add hl,de
+059C  EB                               ex de,hl
+059D  C1                               pop bc
+059E  E1                               pop hl
+059F  C9                               ret
+05A0  E5                               push hl
 05A1  EB                               ex de,hl
-05A2  C1                               pop bc
-05A3  E1                               pop hl
-05A4  C9                               ret
-05A5  E5                               push hl
-05A6  EB                               ex de,hl
-05A7  29                               add hl,hl
-05A8  29                               add hl,hl
-05A9  ED 5B 02 80                      ld de,(LOCAL_SPR_TBL)
-05AD  19                               add hl,de
-05AE  E5                               push hl
-05AF  FD E5                            push iy
-05B1  E1                               pop hl
-05B2  29                               add hl,hl
-05B3  29                               add hl,hl
-05B4  44                               ld b,h
-05B5  4D                               ld c,l
-05B6  D1                               pop de
-05B7  E1                               pop hl
-05B8  C9                               ret
-05B9  FD 22 FE 73                      ld (SAVED_COUNT),iy
-05BD  B7                               or a
-05BE  20 11                            jr nz,PV1
-05C0  3A C7 73                         ld a,(MUX_SPRITES)
-05C3  B7                               or a
-05C4  3E 00                            ld a,0
-05C6  28 09                            jr z,PV1
-05C8  CD A5 05                         call LOCAL_SPR_ADDR
-05CB  78                               ld a,b
-05CC  B1                               or c
-05CD  C8                               ret z
-05CE  ED B0                            ldir
-05D0  C9                               ret
-05D1  CD 7E 05                 PV1:    call CALC_VRAM
-05D4  C3 8E 04                         jp WRITE_VRAM_IMPL
-05D7  FD 22 FE 73                      ld (SAVED_COUNT),iy
-05DB  B7                               or a
-05DC  20 12                            jr nz,GV1
-05DE  3A C7 73                         ld a,(MUX_SPRITES)
-05E1  B7                               or a
-05E2  3E 00                            ld a,0
-05E4  28 0A                            jr z,GV1
-05E6  CD A5 05                         call LOCAL_SPR_ADDR
-05E9  EB                               ex de,hl
-05EA  78                               ld a,b
-05EB  B1                               or c
-05EC  C8                               ret z
-05ED  ED B0                            ldir
-05EF  C9                               ret
-05F0  CD 7E 05                 GV1:    call CALC_VRAM
-05F3  C3 A1 04                         jp READ_VRAM_IMPL
-05F6  32 CA 73                         ld (QUEUE_SIZE),a
-05F9  22 D1 73                         ld (QUEUE_BUFFER),hl
-05FC  22 CD 73                         ld (HEAD_ADDRESS),hl
-05FF  22 CF 73                         ld (TAIL_ADDRESS),hl
-0602  AF                               xor a
-0603  32 CB 73                         ld (QUEUE_HEAD),a
-0606  32 CC 73                         ld (QUEUE_TAIL),a
-0609  C9                               ret
-060A  3C                               inc a
-060B  11 03 00                         ld de,3
-060E  19                               add hl,de
-060F  E5                               push hl
-0610  21 CA 73                         ld hl,QUEUE_SIZE
-0613  BE                               cp (hl)
-0614  E1                               pop hl
-0615  C0                               ret nz
-0616  AF                               xor a
-0617  2A D1 73                         ld hl,(QUEUE_BUFFER)
-061A  C9                               ret
-061B  3A CB 73                         ld a,(QUEUE_HEAD)
-061E  2A CD 73                         ld hl,(HEAD_ADDRESS)
-0621  E5                               push hl
-0622  CD 0A 06                         call Q_ADVANCE
-0625  4F                               ld c,a
-0626  3A CC 73                         ld a,(QUEUE_TAIL)
-0629  B9                               cp c
-062A  28 12                            jr z,QA_FULL
-062C  E3                               ex (sp),hl
-062D  DD E5                            push ix
-062F  D1                               pop de
-0630  73                               ld (hl),e
-0631  23                               inc hl
-0632  72                               ld (hl),d
-0633  23                               inc hl
-0634  70                               ld (hl),b
-0635  E1                               pop hl
-0636  22 CD 73                         ld (HEAD_ADDRESS),hl
-0639  79                               ld a,c
-063A  32 CB 73                         ld (QUEUE_HEAD),a
-063D  C9                               ret
-063E  E1                               pop hl
-063F  C3 E2 0C                         jp PUTOBJ_NOW
-0642  3A CC 73                 WT1:    ld a,(QUEUE_TAIL)
-0645  21 CB 73                         ld hl,QUEUE_HEAD
-0648  BE                               cp (hl)
-0649  C8                               ret z
-064A  2A CF 73                         ld hl,(TAIL_ADDRESS)
-064D  5E                               ld e,(hl)
-064E  23                               inc hl
-064F  56                               ld d,(hl)
-0650  23                               inc hl
-0651  46                               ld b,(hl)
-0652  D5                               push de
-0653  DD E1                            pop ix
-0655  CD E2 0C                         call PUTOBJ_NOW
-0658  3A CC 73                         ld a,(QUEUE_TAIL)
-065B  2A CF 73                         ld hl,(TAIL_ADDRESS)
-065E  CD 0A 06                         call Q_ADVANCE
-0661  22 CF 73                         ld (TAIL_ADDRESS),hl
-0664  32 CC 73                         ld (QUEUE_TAIL),a
-0667  18 D9                            jr WT1
-0669  B7                               or a
-066A  C8                               ret z
-066B  47                               ld b,a
-066C  2A 04 80                         ld hl,(SPRITE_ORDER)
-066F  AF                               xor a
-0670  77                       ISO1:   ld (hl),a
-0671  23                               inc hl
-0672  3C                               inc a
-0673  10 FB                            djnz ISO1
-0675  C9                               ret
-0676  01 00 00                         ld bc,0000h
-0679  CD C8 04                         call WRITE_REGISTER_IMPL
-067C  01 80 01                         ld bc,0180h
-067F  CD C8 04                         call WRITE_REGISTER_IMPL
-0682  21 9E 06                         ld hl,MODE1_TABLES
-0685  06 05                            ld b,5
-0687  C5                       M1A:    push bc
-0688  3E 05                            ld a,5
-068A  90                               sub b
-068B  5E                               ld e,(hl)
-068C  23                               inc hl
-068D  56                               ld d,(hl)
-068E  23                               inc hl
-068F  E5                               push hl
-0690  EB                               ex de,hl
-0691  CD F1 04                         call INIT_TABLE_IMPL
-0694  E1                               pop hl
-0695  C1                               pop bc
-0696  10 EF                            djnz M1A
-0698  01 00 07                         ld bc,0700h
-069B  C3 C8 04                         jp WRITE_REGISTER_IMPL
-069E  00 1B 00 38 00 18 00 00          dw 1B00h, 3800h, 1800h, 0000h, 2000h
-06A8  2A F8 73                         ld hl,(PATTERNGENTBL)
-06AB  11 08 00                         ld de,8
-06AE  AF                               xor a
-06AF  CD B4 04                         call FILL_VRAM_IMPL
-06B2  2A F8 73                         ld hl,(PATTERNGENTBL)
-06B5  11 E8 00                         ld de,FONT_FIRST*8
-06B8  19                               add hl,de
-06B9  EB                               ex de,hl
-06BA  21 8B 15                         ld hl,FONT_BASE
-06BD  01 00 03                         ld bc,(FONT_LAST-FONT_FIRST+1)*8
-06C0  C3 8E 04                         jp WRITE_VRAM_IMPL
-06C3  4C                               ld c,h
-06C4  7D                               ld a,l
-06C5  B7                               or a
-06C6  20 22                            jr nz,DC_KEY
-06C8  D3 C0                            out (SET_JOY),a
-06CA  CD 87 04                         call CTRL_DELAY
-06CD  CD CA 02                         call READ_PORT_C
-06D0  47                               ld b,a
-06D1  E6 40                            and 40h
-06D3  67                               ld h,a
-06D4  78                               ld a,b
-06D5  E6 0F                            and 0Fh
-06D7  6F                               ld l,a
-06D8  E5                               push hl
-06D9  21 EB 73                         ld hl,SPIN_SW0_CT
-06DC  06 00                            ld b,0
-06DE  09                               add hl,bc
-06DF  18 05                            jr DC_SPIN
+05A2  29                               add hl,hl
+05A3  29                               add hl,hl
+05A4  ED 5B 02 80                      ld de,(LOCAL_SPR_TBL)
+05A8  19                               add hl,de
+05A9  E5                               push hl
+05AA  FD E5                            push iy
+05AC  E1                               pop hl
+05AD  29                               add hl,hl
+05AE  29                               add hl,hl
+05AF  44                               ld b,h
+05B0  4D                               ld c,l
+05B1  D1                               pop de
+05B2  E1                               pop hl
+05B3  C9                               ret
+05B4  FD 22 FE 73                      ld (SAVED_COUNT),iy
+05B8  B7                               or a
+05B9  20 11                            jr nz,PV1
+05BB  3A C7 73                         ld a,(MUX_SPRITES)
+05BE  B7                               or a
+05BF  3E 00                            ld a,0
+05C1  28 09                            jr z,PV1
+05C3  CD A0 05                         call LOCAL_SPR_ADDR
+05C6  78                               ld a,b
+05C7  B1                               or c
+05C8  C8                               ret z
+05C9  ED B0                            ldir
+05CB  C9                               ret
+05CC  CD 79 05                 PV1:    call CALC_VRAM
+05CF  C3 89 04                         jp WRITE_VRAM_IMPL
+05D2  FD 22 FE 73                      ld (SAVED_COUNT),iy
+05D6  B7                               or a
+05D7  20 12                            jr nz,GV1
+05D9  3A C7 73                         ld a,(MUX_SPRITES)
+05DC  B7                               or a
+05DD  3E 00                            ld a,0
+05DF  28 0A                            jr z,GV1
+05E1  CD A0 05                         call LOCAL_SPR_ADDR
+05E4  EB                               ex de,hl
+05E5  78                               ld a,b
+05E6  B1                               or c
+05E7  C8                               ret z
+05E8  ED B0                            ldir
+05EA  C9                               ret
+05EB  CD 79 05                 GV1:    call CALC_VRAM
+05EE  C3 9C 04                         jp READ_VRAM_IMPL
+05F1  32 CA 73                         ld (QUEUE_SIZE),a
+05F4  22 D1 73                         ld (QUEUE_BUFFER),hl
+05F7  22 CD 73                         ld (HEAD_ADDRESS),hl
+05FA  22 CF 73                         ld (TAIL_ADDRESS),hl
+05FD  AF                               xor a
+05FE  32 CB 73                         ld (QUEUE_HEAD),a
+0601  32 CC 73                         ld (QUEUE_TAIL),a
+0604  C9                               ret
+0605  3C                               inc a
+0606  11 03 00                         ld de,3
+0609  19                               add hl,de
+060A  E5                               push hl
+060B  21 CA 73                         ld hl,QUEUE_SIZE
+060E  BE                               cp (hl)
+060F  E1                               pop hl
+0610  C0                               ret nz
+0611  AF                               xor a
+0612  2A D1 73                         ld hl,(QUEUE_BUFFER)
+0615  C9                               ret
+0616  3A CB 73                         ld a,(QUEUE_HEAD)
+0619  2A CD 73                         ld hl,(HEAD_ADDRESS)
+061C  E5                               push hl
+061D  CD 05 06                         call Q_ADVANCE
+0620  4F                               ld c,a
+0621  3A CC 73                         ld a,(QUEUE_TAIL)
+0624  B9                               cp c
+0625  28 12                            jr z,QA_FULL
+0627  E3                               ex (sp),hl
+0628  DD E5                            push ix
+062A  D1                               pop de
+062B  73                               ld (hl),e
+062C  23                               inc hl
+062D  72                               ld (hl),d
+062E  23                               inc hl
+062F  70                               ld (hl),b
+0630  E1                               pop hl
+0631  22 CD 73                         ld (HEAD_ADDRESS),hl
+0634  79                               ld a,c
+0635  32 CB 73                         ld (QUEUE_HEAD),a
+0638  C9                               ret
+0639  E1                               pop hl
+063A  C3 E2 0C                         jp PUTOBJ_NOW
+063D  3A CC 73                 WT1:    ld a,(QUEUE_TAIL)
+0640  21 CB 73                         ld hl,QUEUE_HEAD
+0643  BE                               cp (hl)
+0644  C8                               ret z
+0645  2A CF 73                         ld hl,(TAIL_ADDRESS)
+0648  5E                               ld e,(hl)
+0649  23                               inc hl
+064A  56                               ld d,(hl)
+064B  23                               inc hl
+064C  46                               ld b,(hl)
+064D  D5                               push de
+064E  DD E1                            pop ix
+0650  CD E2 0C                         call PUTOBJ_NOW
+0653  3A CC 73                         ld a,(QUEUE_TAIL)
+0656  2A CF 73                         ld hl,(TAIL_ADDRESS)
+0659  CD 05 06                         call Q_ADVANCE
+065C  22 CF 73                         ld (TAIL_ADDRESS),hl
+065F  32 CC 73                         ld (QUEUE_TAIL),a
+0662  18 D9                            jr WT1
+0664  B7                               or a
+0665  C8                               ret z
+0666  47                               ld b,a
+0667  2A 04 80                         ld hl,(SPRITE_ORDER)
+066A  AF                               xor a
+066B  77                       ISO1:   ld (hl),a
+066C  23                               inc hl
+066D  3C                               inc a
+066E  10 FB                            djnz ISO1
+0670  C9                               ret
+0671  01 00 00                         ld bc,0000h
+0674  CD C3 04                         call WRITE_REGISTER_IMPL
+0677  01 80 01                         ld bc,0180h
+067A  CD C3 04                         call WRITE_REGISTER_IMPL
+067D  21 99 06                         ld hl,MODE1_TABLES
+0680  06 05                            ld b,5
+0682  C5                       M1A:    push bc
+0683  3E 05                            ld a,5
+0685  90                               sub b
+0686  5E                               ld e,(hl)
+0687  23                               inc hl
+0688  56                               ld d,(hl)
+0689  23                               inc hl
+068A  E5                               push hl
+068B  EB                               ex de,hl
+068C  CD EC 04                         call INIT_TABLE_IMPL
+068F  E1                               pop hl
+0690  C1                               pop bc
+0691  10 EF                            djnz M1A
+0693  01 00 07                         ld bc,0700h
+0696  C3 C3 04                         jp WRITE_REGISTER_IMPL
+0699  00 1B 00 38 00 18 00 00          dw 1B00h, 3800h, 1800h, 0000h, 2000h
+06A3  2A F8 73                         ld hl,(PATTERNGENTBL)
+06A6  11 08 00                         ld de,8
+06A9  AF                               xor a
+06AA  CD AF 04                         call FILL_VRAM_IMPL
+06AD  2A F8 73                         ld hl,(PATTERNGENTBL)
+06B0  11 E8 00                         ld de,FONT_FIRST*8
+06B3  19                               add hl,de
+06B4  EB                               ex de,hl
+06B5  21 8B 15                         ld hl,FONT_BASE
+06B8  01 00 03                         ld bc,(FONT_LAST-FONT_FIRST+1)*8
+06BB  C3 89 04                         jp WRITE_VRAM_IMPL
+06BE  4C                               ld c,h
+06BF  7D                               ld a,l
+06C0  B7                               or a
+06C1  20 27                            jr nz,DC_KEY
+06C3  D3 C0                            out (SET_JOY),a
+06C5  CD 82 04                         call CTRL_DELAY
+06C8  CD CA 02                         call READ_PORT_C
+06CB  47                               ld b,a
+06CC  E6 40                            and 40h
+06CE  67                               ld h,a
+06CF  78                               ld a,b
+06D0  E6 0F                            and 0Fh
+06D2  6F                               ld l,a
+06D3  E5                               push hl
+06D4  21 EB 73                         ld hl,SPIN_SW0_CT
+06D7  06 00                            ld b,0
+06D9  09                               add hl,bc
+06DA  18 0A                            jr DC_SPIN
 06E3  C3 E2 0C                         jp PUTOBJ_NOW
 06E6  5E                               ld e,(hl)
 06E7  70                               ld (hl),b
 06E8  E1                               pop hl
 06E9  C9                               ret
 06EA  D3 80                    DC_KEY: out (SET_KEYPAD),a
-06EC  CD 87 04                         call CTRL_DELAY
+06EC  CD 82 04                         call CTRL_DELAY
 06EF  CD CA 02                         call READ_PORT_C
 06F2  47                               ld b,a
 06F3  E6 40                            and 40h
@@ -1688,14 +1685,14 @@
 0C9A  E5                       AC4:    push hl
 0C9B  D5                               push de
 0C9C  C5                               push bc
-0C9D  CD BD 05                         call PUT_VRAM_NOW
+0C9D  CD B8 05                         call PUT_VRAM_NOW
 0CA0  C1                               pop bc
 0CA1  D1                               pop de
 0CA2  E1                               pop hl
 0CA3  79                               ld a,c
 0CA4  FE 02                            cp 2
 0CA6  D0                               ret nc
-0CA7  CD EB 04                         call IS_MODE2
+0CA7  CD E6 04                         call IS_MODE2
 0CAA  C8                               ret z
 0CAB  3E 02                            ld a,2
 0CAD  F5                       AC4A:   push af
@@ -1706,7 +1703,7 @@
 0CB2  3D                               dec a
 0CB3  57                               ld d,a
 0CB4  3E 03                            ld a,3
-0CB6  CD BD 05                         call PUT_VRAM_NOW
+0CB6  CD B8 05                         call PUT_VRAM_NOW
 0CB9  C1                               pop bc
 0CBA  D1                               pop de
 0CBB  E1                               pop hl
@@ -1727,7 +1724,7 @@
 0CCD  E5                               push hl
 0CCE  D5                               push de
 0CCF  3E 04                            ld a,4
-0CD1  CD BD 05                         call PUT_VRAM_NOW
+0CD1  CD B8 05                         call PUT_VRAM_NOW
 0CD4  D1                               pop de
 0CD5  E1                               pop hl
 0CD6  C1                               pop bc
@@ -1736,7 +1733,7 @@
 0CDA  C9                               ret
 0CDB  3A C6 73                         ld a,(DEFER_WRITES)
 0CDE  B7                               or a
-0CDF  C2 1B 06                         jp nz,QUEUE_ADD
+0CDF  C2 16 06                         jp nz,QUEUE_ADD
 0CE2  DD 6E 00                         ld l,(ix+0)
 0CE5  DD 66 01                         ld h,(ix+1)
 0CE8  7E                               ld a,(hl)
@@ -2088,7 +2085,7 @@
 0F1F  C9                               ret
 0F20  FD 21 01 00              PS_MUX: ld iy,1
 0F24  AF                               xor a
-0F25  CD BD 05                         call PUT_VRAM_NOW
+0F25  CD B8 05                         call PUT_VRAM_NOW
 0F28  D1                               pop de
 0F29  C1                               pop bc
 0F2A  C9                               ret
@@ -2236,7 +2233,7 @@
 1020  29                               add hl,hl
 1021  29                               add hl,hl
 1022  29                               add hl,hl
-1023  CD EB 04                         call IS_MODE2
+1023  CD E6 04                         call IS_MODE2
 1026  C8                               ret z
 1027  7A                               ld a,d
 1028  E6 18                            and 18h
@@ -2276,7 +2273,7 @@
 106A  E1                               pop hl
 106B  E5                               push hl
 106C  01 08 00                         ld bc,8
-106F  CD A1 04                         call READ_VRAM_IMPL
+106F  CD 9C 04                         call READ_VRAM_IMPL
 1072  18 09                            jr MG2
 1074  E1                       MG_OFF: pop hl
 1075  E5                               push hl
@@ -2395,15 +2392,15 @@
 113C  E1                               pop hl
 113D  E5                               push hl
 113E  01 08 00                         ld bc,8
-1141  CD 8E 04                         call WRITE_VRAM_IMPL
-1144  CD EB 04                         call IS_MODE2
+1141  CD 89 04                         call WRITE_VRAM_IMPL
+1144  CD E6 04                         call IS_MODE2
 1147  28 12                            jr z,MP2
 1149  DD 56 53                         ld d,(ix+83)
 114C  DD 7E 51                         ld a,(ix+81)
 114F  CD 38 10                         call COL_ADDR
 1152  11 08 00                         ld de,8
 1155  DD 7E 52                         ld a,(ix+82)
-1158  CD B4 04                         call FILL_VRAM_IMPL
+1158  CD AF 04                         call FILL_VRAM_IMPL
 115B  E1                       MP2:    pop hl
 115C  01 08 00                         ld bc,8
 115F  09                               add hl,bc
@@ -2498,7 +2495,7 @@
 121A  C9                               ret
 121B  DD 7E 01                         ld a,(ix+1)
 121E  FE 03                            cp 3
-1220  CA EB 04                         jp z,IS_MODE2
+1220  CA E6 04                         jp z,IS_MODE2
 1223  AF                               xor a
 1224  C9                               ret
 1225  C5                       GX_ONE: push bc
@@ -2509,7 +2506,7 @@
 122E  CD 61 12                         call ITEM_ADDR
 1231  2A 06 80                         ld hl,(WORK_BUFFER)
 1234  01 08 00                         ld bc,8
-1237  CD A1 04                         call READ_VRAM_IMPL
+1237  CD 9C 04                         call READ_VRAM_IMPL
 123A  F1                               pop af
 123B  E1                               pop hl
 123C  C1                               pop bc
@@ -2532,11 +2529,11 @@
 1256  2A 06 80                         ld hl,(WORK_BUFFER)
 1259  01 08 00                         ld bc,8
 125C  09                               add hl,bc
-125D  C3 8E 04                         jp WRITE_VRAM_IMPL
+125D  C3 89 04                         jp WRITE_VRAM_IMPL
 1260  E9                               jp (hl)
 1261  E5                               push hl
 1262  4F                               ld c,a
-1263  CD 69 05                         call ITEM_SHIFT
+1263  CD 64 05                         call ITEM_SHIFT
 1266  EB                               ex de,hl
 1267  78                               ld a,b
 1268  B7                               or a
@@ -2792,7 +2789,7 @@
 1420  CD 95 13                         call P_GET
 1423  3A BA 73                         ld a,(PARAM_AREA)
 1426  2A BB 73                         ld hl,(PARAM_AREA+1)
-1429  C3 F1 04                         jp INIT_TABLE_IMPL
+1429  C3 EC 04                         jp INIT_TABLE_IMPL
 142C  11 2A 1A                         ld de,D_VRAMQ
 142F  CD 95 13                         call P_GET
 1432  FD E5                            push iy
@@ -2815,7 +2812,7 @@
 145D  11 36 1A                         ld de,D_BYTE
 1460  CD 95 13                         call P_GET
 1463  3A BA 73                         ld a,(PARAM_AREA)
-1466  C3 69 06                         jp INIT_SPR_ORDER_IMPL
+1466  C3 64 06                         jp INIT_SPR_ORDER_IMPL
 1469  11 36 1A                         ld de,D_BYTE
 146C  CD 95 13                         call P_GET
 146F  3A BA 73                         ld a,(PARAM_AREA)
@@ -2849,7 +2846,7 @@
 14BA  2A BA 73                         ld hl,(PARAM_AREA)
 14BD  45                               ld b,l
 14BE  4C                               ld c,h
-14BF  C3 C8 04                         jp WRITE_REGISTER_IMPL
+14BF  C3 C3 04                         jp WRITE_REGISTER_IMPL
 14C2  11 40 1A                         ld de,D_RWVRAM
 14C5  CD 95 13                         call P_GET
 14C8  CD DA 14                         call RWVRAM_ARGS
@@ -2866,7 +2863,7 @@
 14E9  CD 95 13                         call P_GET
 14EC  3A BA 73                         ld a,(PARAM_AREA)
 14EF  2A BB 73                         ld hl,(PARAM_AREA+1)
-14F2  C3 F6 05                         jp INIT_WRITER_IMPL
+14F2  C3 F1 05                         jp INIT_WRITER_IMPL
 14F5  11 54 1A                         ld de,D_BYTEWORD
 14F8  CD 95 13                         call P_GET
 14FB  3A BA 73                         ld a,(PARAM_AREA)
@@ -2896,7 +2893,7 @@
 1534  18 2D                            jr POP_IX_IY
 1536  DD E5                            push ix
 1538  FD E5                            push iy
-153A  CD 42 06                         call WRITER_IMPL
+153A  CD 3D 06                         call WRITER_IMPL
 153D  18 24                            jr POP_IX_IY
 153F  DD E5                            push ix
 1541  FD E5                            push iy
@@ -2917,6 +2914,18 @@
 1563  FD E1                            pop iy
 1565  DD E1                            pop ix
 1567  C9                               ret
+1568  76 31 2E 32 34                   db "v1.24"
+156D  3A 69 00                         ld a,(AMERICA)
+1570  87                               add a,a
+1571  32 03 71                         ld (T_VER),a
+1574  21 68 15                         ld hl,VER_TEXT
+1577  11 1B 18                         ld de,VER_ADDR
+157A  01 05 00                         ld bc,VER_LEN
+157D  C3 89 04                         jp WRITE_VRAM_IMPL
+1580  21 1B 18                         ld hl,VER_ADDR
+1583  11 05 00                         ld de,VER_LEN
+1586  3E 20                            ld a,' '
+1588  C3 AF 04                         jp FILL_VRAM_IMPL
 158B  3C 42 99 A1 A1 99 42 3C  	db 03Ch,042h,099h,0A1h,0A1h,099h,042h,03Ch
 1593  F8 20 20 20 20 00 00 00  	db 0F8h,020h,020h,020h,020h,000h,000h,000h
 159B  88 D8 A8 88 88 00 00 00  	db 088h,0D8h,0A8h,088h,088h,000h,000h,000h
@@ -3180,15 +3189,15 @@
 1D62  05                               dec b
 1D63  C9                               ret
 1D64  CD 5C 1D                         call OS_COUNT
-1D67  C3 8E 04                         jp WRITE_VRAM_IMPL
+1D67  C3 89 04                         jp WRITE_VRAM_IMPL
 1D6A  CD 5C 1D                         call OS_COUNT
-1D6D  C3 A1 04                         jp READ_VRAM_IMPL
+1D6D  C3 9C 04                         jp READ_VRAM_IMPL
 1D70  B7                               or a
-1D71  CA B9 05                         jp z,PUT_VRAM_IMPL
+1D71  CA B4 05                         jp z,PUT_VRAM_IMPL
 1D74  FD 22 FE 73                      ld (SAVED_COUNT),iy
-1D78  CD 7E 05                         call CALC_VRAM
+1D78  CD 79 05                         call CALC_VRAM
 1D7B  CD 5C 1D                         call OS_COUNT
-1D7E  C3 8E 04                         jp WRITE_VRAM_IMPL
+1D7E  C3 89 04                         jp WRITE_VRAM_IMPL
 1D8A  DD E9                            jp (ix)
 1D8C  0B 54 55 52 4E 20 47 41          db 11,"TURN GAME OFF/"
 1D9B  0D 42 45 46 4F 52 45 20          db 13,"BEFORE INSERTING/"
@@ -3265,11 +3274,22 @@
 1F32  D5                               push de
 1F33  C9                               ret
 1F34  B7                               or a
-1F35  CA D7 05                         jp z,GET_VRAM_IMPL
+1F35  CA D2 05                         jp z,GET_VRAM_IMPL
 1F38  FD 22 FE 73                      ld (SAVED_COUNT),iy
-1F3C  CD 7E 05                         call CALC_VRAM
+1F3C  CD 79 05                         call CALC_VRAM
 1F3F  CD 5C 1D                         call OS_COUNT
-1F42  C3 A1 04                         jp READ_VRAM_IMPL
+1F42  C3 9C 04                         jp READ_VRAM_IMPL
+1F45  DB BF                            in a,(VDP_CTRL)
+1F47  DB BF                    WF1:    in a,(VDP_CTRL)
+1F49  07                               rlca
+1F4A  30 FB                            jr nc,WF1
+1F4C  3A 03 71                         ld a,(T_VER)
+1F4F  B7                               or a
+1F50  C8                               ret z
+1F51  3D                               dec a
+1F52  32 03 71                         ld (T_VER),a
+1F55  C0                               ret nz
+1F56  C3 80 15                         jp HIDE_VER
 1F61  C3 7F 0B                 PLAY_SONGS:             jp PLAY_SONGS_IMPL
 1F64  C3 F3 13                 ACTIVATEP_E:            jp ACTIVATEP
 1F67  C3 07 14                 PUTOBJP_E:              jp PUTOBJP
@@ -3278,11 +3298,11 @@
 1F70  C3 24 15                 ROTATE_90:              jp ROTATE_90_SAFE
 1F73  C3 2D 15                 ENLARGE:                jp ENLARGE_SAFE
 1F76  C3 A7 02                 CONTROLLER_SCAN:        jp CONTROLLER_SCAN_IMPL
-1F79  C3 C3 06                 DECODER:                jp DECODER_IMPL
+1F79  C3 BE 06                 DECODER:                jp DECODER_IMPL
 1F7C  C3 4C 02                 GAME_OPT:               jp GAME_OPT_IMPL
-1F7F  C3 A8 06                 LOAD_ASCII:             jp LOAD_ASCII_IMPL
-1F82  C3 B4 04                 FILL_VRAM:              jp FILL_VRAM_IMPL
-1F85  C3 76 06                 MODE_1:                 jp MODE_1_IMPL
+1F7F  C3 A3 06                 LOAD_ASCII:             jp LOAD_ASCII_IMPL
+1F82  C3 AF 04                 FILL_VRAM:              jp FILL_VRAM_IMPL
+1F85  C3 71 06                 MODE_1:                 jp MODE_1_IMPL
 1F88  C3 1C 07                 UPDATE_SPINNER:         jp UPDATE_SPINNER_IMPL
 1F8B  C3 1D 14                 INIT_TABLEP_E:          jp INIT_TABLEP
 1F8E  C3 2C 14                 GET_VRAMP_E:            jp GET_VRAMP
@@ -3299,10 +3319,10 @@
 1FAF  C3 E6 14                 INIT_WRITERP_E:         jp INIT_WRITERP
 1FB2  C3 F5 14                 SOUND_INITP_E:          jp SOUND_INITP
 1FB5  C3 05 15                 PLAY_ITP_E:             jp PLAY_ITP
-1FB8  C3 F1 04                 INIT_TABLE:             jp INIT_TABLE_IMPL
+1FB8  C3 EC 04                 INIT_TABLE:             jp INIT_TABLE_IMPL
 1FBB  C3 34 1F                 GET_VRAM:               jp GET_VRAM_OS
 1FBE  C3 70 1D                 PUT_VRAM:               jp PUT_VRAM_OS
-1FC1  C3 69 06                 INIT_SPR_ORDER:         jp INIT_SPR_ORDER_IMPL
+1FC1  C3 64 06                 INIT_SPR_ORDER:         jp INIT_SPR_ORDER_IMPL
 1FC4  C3 D6 1E                 WR_SPR_NM_TBL:          jp WR_SPR_NM_TBL_IMPL
 1FC7  C3 23 08                 INIT_TIMER:             jp INIT_TIMER_IMPL
 1FCA  C3 B9 08                 FREE_SIGNAL:            jp FREE_SIGNAL_IMPL
@@ -3310,11 +3330,11 @@
 1FD0  C3 A4 08                 TEST_SIGNAL:            jp TEST_SIGNAL_IMPL
 1FD3  C3 DC 08                 TIME_MGR:               jp TIME_MGR_IMPL
 1FD6  C3 3B 02                 TURN_OFF_SOUND:         jp TURN_OFF_SOUND_IMPL
-1FD9  C3 C8 04                 WRITE_REGISTER:         jp WRITE_REGISTER_IMPL
-1FDC  C3 E5 04                 READ_REGISTER:          jp READ_REGISTER_IMPL
+1FD9  C3 C3 04                 WRITE_REGISTER:         jp WRITE_REGISTER_IMPL
+1FDC  C3 E0 04                 READ_REGISTER:          jp READ_REGISTER_IMPL
 1FDF  C3 64 1D                 WRITE_VRAM:             jp WRITE_VRAM_OS
 1FE2  C3 6A 1D                 READ_VRAM:              jp READ_VRAM_OS
-1FE5  C3 F6 05                 INIT_WRITER:            jp INIT_WRITER_IMPL
+1FE5  C3 F1 05                 INIT_WRITER:            jp INIT_WRITER_IMPL
 1FE8  C3 36 15                 WRITER:                 jp WRITER_SAFE
 1FEB  C3 3C 07                 POLLER:                 jp POLLER_IMPL
 1FEE  C3 46 09                 SOUND_INIT:             jp SOUND_INIT_IMPL

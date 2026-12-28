@@ -75,6 +75,7 @@ SAVED_COUNT     equ 73FEh
 ; title-screen working storage (only used before the cartridge starts)
 T_FRAMES        equ 7100h
 T_PREV          equ 7102h
+T_VER           equ 7103h           ; frames left showing the version
 LINEBUF         equ 7110h           ; 40 bytes
 
 ; timer status bits
@@ -193,6 +194,7 @@ POWER_UP:
         jr z,START_CART             ; 55h AAh: cartridge asks to skip the title
 PU_TITLE:
         call TITLE_DRAW
+        call SHOW_VER
         ld hl,(CART_TEST)
         ld a,l
         cp 0AAh
@@ -550,6 +552,7 @@ TD_CELL:
 ; original title screen does: mode 1, standard tables, font loaded, white
 ; text, display on.
 TITLE_TO_MODE1:
+        call HIDE_VER               ; title skipped within 2 seconds
         call MODE_1_IMPL
         ld hl,2000h
         ld de,20h
@@ -702,12 +705,6 @@ FRAMES_10S:                         ; T_FRAMES = frames in 10 seconds
         ld (T_FRAMES),hl
         ret
 
-WAIT_FRAME:
-        in a,(VDP_CTRL)
-WF1:    in a,(VDP_CTRL)
-        rlca
-        jr nc,WF1
-        ret
 
 ;----------------------------------------------------------------------------
 ; READ_BUTTONS - A = non-zero if any fire/arm button or keypad key is down
@@ -2353,6 +2350,26 @@ POP_IX_IY:
 ; Right after it, at 18A3h, comes the logo data for cartridges that rebuild
 ; the original title screen themselves (see tools/gen_compat_logo.py).
 ;----------------------------------------------------------------------------
+; BIOS version, shown in the top-right corner of the title screen for the
+; first 2 seconds
+VER_TEXT:
+        db "v1.24"
+VER_LEN         equ $-VER_TEXT
+VER_ADDR        equ 1800h+32-VER_LEN    ; name table, row 0, right-aligned
+SHOW_VER:
+        ld a,(AMERICA)              ; 2 seconds of frames
+        add a,a
+        ld (T_VER),a
+        ld hl,VER_TEXT
+        ld de,VER_ADDR
+        ld bc,VER_LEN
+        jp WRITE_VRAM_IMPL
+HIDE_VER:
+        ld hl,VER_ADDR
+        ld de,VER_LEN
+        ld a,' '
+        jp FILL_VRAM_IMPL
+
         assert $ <= 158Bh, "code before the font runs past 158Bh"
         org 158Bh
         include "font.inc"
@@ -2545,6 +2562,20 @@ GET_VRAM_OS:
         call CALC_VRAM
         call OS_COUNT
         jp READ_VRAM_IMPL
+
+WAIT_FRAME:                         ; boot screens: wait for the next frame,
+        in a,(VDP_CTRL)             ; then count down the version display
+WF1:    in a,(VDP_CTRL)
+        rlca
+        jr nc,WF1
+VER_TICK:                           ; once a frame on the boot screens:
+        ld a,(T_VER)                ; blank the version when 2 s are up
+        or a
+        ret z
+        dec a
+        ld (T_VER),a
+        ret nz
+        jp HIDE_VER
 
 END_OF_EXTRA:
         assert END_OF_EXTRA <= 1F61h, "text and code overlap the jump table"

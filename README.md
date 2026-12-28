@@ -394,3 +394,10 @@ deferred-write queue now uses OS 7's RAM layout.
 Donkey Kong, Carnival and BurgerTime take very slightly different timing
 through the new queue code, so their attract sequences and random events
 can play out differently from 1.22. What they draw is unchanged.
+
+Version 1.24: the BIOS version ("v1.24") appears in the top-right corner
+of the boot screen (the title screen, or the "no cartridge" screen) for its
+first 2 seconds, then is blanked. If the title is skipped within those 2
+seconds, it's blanked before the game starts. The text is `VER_TEXT` in
+`src/bios.asm`; update it with each release. WAIT_FRAME, which only the boot
+screens use, moved after the screen text to make room.
