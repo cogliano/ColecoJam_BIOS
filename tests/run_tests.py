@@ -763,6 +763,18 @@ cv.call(0x1D8A, dict(ix=E['FILL_VRAM'], hl=0x3000, de=0x10, a=0x77))
 check('calling 1D8Ah with IX = FILL_VRAM runs FILL_VRAM',
       bytes(cv.vdp.vram[0x3000:0x3010]) == bytes([0x77]) * 16)
 
+# Carnival keeps the hit column in C across PUTOBJ: BC, DE and HL survive
+poke(cv, 0x73C6, [0])
+poke(cv, 0x7360, [0x00, 0x75, 0x40, 0x73, 0x00, 0x80])  # descriptor: graphics,
+poke(cv, 0x7340, [0, 0x10, 0, 0x10, 0])                 # status, no OLD_SCREEN
+poke(cv, 0x7500, [0x00, 0, 0, 0, 0, 0x10, 0x75])        # semi-mobile, frame 0
+poke(cv, 0x7510, [1, 1, 0x41])                          # 1x1 frame
+r = cv.call(E['PUTOBJ'], dict(ix=0x7360, bc=0xD368, de=0x1234, hl=0x5678))
+check('PUTOBJ keeps BC, DE and HL (Carnival)',
+      (cv.m.bc, cv.m.de, cv.m.hl) == (0xD368, 0x1234, 0x5678),
+      '%04X %04X %04X' % (cv.m.bc, cv.m.de, cv.m.hl))
+check('title shows the version v1.25', b'v1.25' in BIOS)
+
 # Zaxxon reads the VDP port numbers out of the BIOS
 check('VDP control port number at 1D43h, data port at 1D47h', BIOS[0x1D43] == 0xBF and BIOS[0x1D47] == 0xBE)
 

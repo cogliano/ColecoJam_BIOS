@@ -67,7 +67,7 @@
 00A4  FE AA                            cp 0AAh
 00A6  28 1F                            jr z,START_CART
 00A8  CD F5 02                         call TITLE_DRAW
-00AB  CD 6D 15                         call SHOW_VER
+00AB  CD C5 07                         call SHOW_VER
 00AE  2A 00 80                         ld hl,(CART_TEST)
 00B1  7D                               ld a,l
 00B2  FE AA                            cp 0AAh
@@ -346,7 +346,7 @@
 037E  CD C3 04                         call WRITE_REGISTER_IMPL
 0381  21 49 1D                         ld hl,SUBTITLE_TEXT
 0384  C3 08 04                         jp PRINT_LINES
-0387  CD 80 15                         call HIDE_VER
+0387  CD D8 07                         call HIDE_VER
 038A  CD 71 06                         call MODE_1_IMPL
 038D  21 00 20                         ld hl,2000h
 0390  11 20 00                         ld de,20h
@@ -968,6 +968,18 @@
 07B7  FD 7E 02                         ld a,(iy+2)
 07BA  CD FC 06                         call KEY_DECODE
 07BD  C3 34 07                         jp DEBOUNCE
+07C0  76 31 2E 32 35                   db "v1.25"
+07C5  3A 69 00                         ld a,(AMERICA)
+07C8  87                               add a,a
+07C9  32 03 71                         ld (T_VER),a
+07CC  21 C0 07                         ld hl,VER_TEXT
+07CF  11 1B 18                         ld de,VER_ADDR
+07D2  01 05 00                         ld bc,VER_LEN
+07D5  C3 89 04                         jp WRITE_VRAM_IMPL
+07D8  21 1B 18                         ld hl,VER_ADDR
+07DB  11 05 00                         ld de,VER_LEN
+07DE  3E 20                            ld a,' '
+07E0  C3 AF 04                         jp FILL_VRAM_IMPL
 080B  C5                       PB1:    push bc
 080C  E5                               push hl
 080D  CD 3C 0D                         call NAME_ADDR
@@ -2878,54 +2890,50 @@
 1512  DD E5                            push ix
 1514  FD E5                            push iy
 1516  CD 68 11                         call REFLECT_VERTICAL_IMPL
-1519  18 48                            jr POP_IX_IY
+1519  18 51                            jr POP_IX_IY
 151B  DD E5                            push ix
 151D  FD E5                            push iy
 151F  CD 72 11                         call REFLECT_HORIZONTAL_IMPL
-1522  18 3F                            jr POP_IX_IY
+1522  18 48                            jr POP_IX_IY
 1524  DD E5                            push ix
 1526  FD E5                            push iy
 1528  CD 7C 11                         call ROTATE_90_IMPL
-152B  18 36                            jr POP_IX_IY
+152B  18 3F                            jr POP_IX_IY
 152D  DD E5                            push ix
 152F  FD E5                            push iy
 1531  CD D8 12                         call ENLARGE_IMPL
-1534  18 2D                            jr POP_IX_IY
+1534  18 36                            jr POP_IX_IY
 1536  DD E5                            push ix
 1538  FD E5                            push iy
 153A  CD 3D 06                         call WRITER_IMPL
-153D  18 24                            jr POP_IX_IY
+153D  18 2D                            jr POP_IX_IY
 153F  DD E5                            push ix
 1541  FD E5                            push iy
 1543  CD 82 09                         call PLAY_IT_IMPL
-1546  18 1B                            jr POP_IX_IY
+1546  18 24                            jr POP_IX_IY
 1548  DD E5                            push ix
 154A  FD E5                            push iy
 154C  CD 82 0A                         call SOUND_MAN_IMPL
-154F  18 12                            jr POP_IX_IY
+154F  18 1B                            jr POP_IX_IY
 1551  DD E5                            push ix
 1553  FD E5                            push iy
 1555  CD 00 0C                         call ACTIVATE_IMPL
-1558  18 09                            jr POP_IX_IY
-155A  DD E5                            push ix
-155C  FD E5                            push iy
-155E  CD DB 0C                         call PUTOBJ_IMPL
-1561  18 00                            jr POP_IX_IY
-1563  FD E1                            pop iy
-1565  DD E1                            pop ix
-1567  C9                               ret
-1568  76 31 2E 32 34                   db "v1.24"
-156D  3A 69 00                         ld a,(AMERICA)
-1570  87                               add a,a
-1571  32 03 71                         ld (T_VER),a
-1574  21 68 15                         ld hl,VER_TEXT
-1577  11 1B 18                         ld de,VER_ADDR
-157A  01 05 00                         ld bc,VER_LEN
-157D  C3 89 04                         jp WRITE_VRAM_IMPL
-1580  21 1B 18                         ld hl,VER_ADDR
-1583  11 05 00                         ld de,VER_LEN
-1586  3E 20                            ld a,' '
-1588  C3 AF 04                         jp FILL_VRAM_IMPL
+1558  18 12                            jr POP_IX_IY
+155A  C5                               push bc
+155B  D5                               push de
+155C  E5                               push hl
+155D  DD E5                            push ix
+155F  FD E5                            push iy
+1561  CD DB 0C                         call PUTOBJ_IMPL
+1564  FD E1                            pop iy
+1566  DD E1                            pop ix
+1568  E1                               pop hl
+1569  D1                               pop de
+156A  C1                               pop bc
+156B  C9                               ret
+156C  FD E1                            pop iy
+156E  DD E1                            pop ix
+1570  C9                               ret
 158B  3C 42 99 A1 A1 99 42 3C  	db 03Ch,042h,099h,0A1h,0A1h,099h,042h,03Ch
 1593  F8 20 20 20 20 00 00 00  	db 0F8h,020h,020h,020h,020h,000h,000h,000h
 159B  88 D8 A8 88 88 00 00 00  	db 088h,0D8h,0A8h,088h,088h,000h,000h,000h
@@ -3289,7 +3297,7 @@
 1F51  3D                               dec a
 1F52  32 03 71                         ld (T_VER),a
 1F55  C0                               ret nz
-1F56  C3 80 15                         jp HIDE_VER
+1F56  C3 D8 07                         jp HIDE_VER
 1F61  C3 7F 0B                 PLAY_SONGS:             jp PLAY_SONGS_IMPL
 1F64  C3 F3 13                 ACTIVATEP_E:            jp ACTIVATEP
 1F67  C3 07 14                 PUTOBJP_E:              jp PUTOBJP

@@ -81,7 +81,7 @@ redistribute a build made that way unless you have the right to.
   the independent decoder in the `z80` package.
 - `tests/run_tests.py` boots the ROM in a small ColecoVision emulator
   (`tests/cvemu.py`: Z80, TMS9918A video, controllers, sound-chip log) and runs
-  156 checks. They cover title timing and skipping, both header types, the
+  158 checks. They cover title timing and skipping, both header types, the
   no-cartridge screen, every VDP, controller, timer, sound and object routine,
   the transforms, the Pascal entry points, and that nothing is ever written
   into ROM.
@@ -401,3 +401,14 @@ first 2 seconds, then is blanked. If the title is skipped within those 2
 seconds, it's blanked before the game starts. The text is `VER_TEXT` in
 `src/bios.asm`; update it with each release. WAIT_FRAME, which only the boot
 screens use, moved after the screen text to make room.
+
+Version 1.25 (Carnival): PUTOBJ preserves BC, DE and HL, along with IX and
+IY. Carnival keeps the column of a hit target in C across its PUTOBJ call.
+If the hit is at the screen edge, it then clears the off-screen half of
+that target, which is waiting to wrap around. This BIOS returned with C
+changed, almost always to an "edge" value, so after nearly every hit the
+game wiped halves of other targets in transit. Those targets came back
+around with a half missing and flickered as the rows scrolled, a strip at
+a time ("redrawn from right to left", 2–3 times a second), mostly owls and
+ducks. The version-display code moved before 080Bh to make room. The title
+now shows v1.25.

@@ -141,6 +141,9 @@
 078B pc_2
 07A2 pc_3
 07B1 pc_4
+07C0 ver_text
+07C5 show_ver
+07D8 hide_ver
 080B put_block
 080B pb1
 0818 pb2
@@ -351,10 +354,7 @@
 1548 sound_man_safe
 1551 activate_safe
 155A putobj_safe
-1563 pop_ix_iy
-1568 ver_text
-156D show_ver
-1580 hide_ver
+156C pop_ix_iy
 158B font_base
 1623 font_0
 16AB font_a

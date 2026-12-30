@@ -1338,6 +1338,26 @@ PC_4:   inc hl
 ;    4-byte data block (count LSB/MSB, original LSB/MSB)
 ;============================================================================
 
+; BIOS version, shown in the top-right corner of the title screen for the
+; first 2 seconds
+VER_TEXT:
+        db "v1.25"
+VER_LEN         equ $-VER_TEXT
+VER_ADDR        equ 1800h+32-VER_LEN    ; name table, row 0, right-aligned
+SHOW_VER:
+        ld a,(AMERICA)              ; 2 seconds of frames
+        add a,a
+        ld (T_VER),a
+        ld hl,VER_TEXT
+        ld de,VER_ADDR
+        ld bc,VER_LEN
+        jp WRITE_VRAM_IMPL
+HIDE_VER:
+        ld hl,VER_ADDR
+        ld de,VER_LEN
+        ld a,' '
+        jp FILL_VRAM_IMPL
+
 ;----------------------------------------------------------------------------
 ; 080Bh: write a block of names to the screen.  Called directly by
 ; cartridges that draw their own copy of the original title screen
@@ -2331,11 +2351,19 @@ ACTIVATE_SAFE:
         push iy
         call ACTIVATE_IMPL
         jr POP_IX_IY
-PUTOBJ_SAFE:
+PUTOBJ_SAFE:                        ; PUTOBJ keeps BC, DE and HL as well:
+        push bc                     ; Carnival keeps the hit column in C
+        push de                     ; across it, and a wrong C makes the
+        push hl                     ; game clear targets as they wrap
         push ix
         push iy
         call PUTOBJ_IMPL
-        jr POP_IX_IY
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        ret
 POP_IX_IY:
         pop iy
         pop ix
@@ -2350,26 +2378,6 @@ POP_IX_IY:
 ; Right after it, at 18A3h, comes the logo data for cartridges that rebuild
 ; the original title screen themselves (see tools/gen_compat_logo.py).
 ;----------------------------------------------------------------------------
-; BIOS version, shown in the top-right corner of the title screen for the
-; first 2 seconds
-VER_TEXT:
-        db "v1.24"
-VER_LEN         equ $-VER_TEXT
-VER_ADDR        equ 1800h+32-VER_LEN    ; name table, row 0, right-aligned
-SHOW_VER:
-        ld a,(AMERICA)              ; 2 seconds of frames
-        add a,a
-        ld (T_VER),a
-        ld hl,VER_TEXT
-        ld de,VER_ADDR
-        ld bc,VER_LEN
-        jp WRITE_VRAM_IMPL
-HIDE_VER:
-        ld hl,VER_ADDR
-        ld de,VER_LEN
-        ld a,' '
-        jp FILL_VRAM_IMPL
-
         assert $ <= 158Bh, "code before the font runs past 158Bh"
         org 158Bh
         include "font.inc"
